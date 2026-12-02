@@ -1,0 +1,32 @@
+import os
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+
+def _client():
+    creds = Credentials(None, refresh_token=os.environ["REFRESH_TOKEN"],
+                        token_uri="https://oauth2.googleapis.com/token",
+                        client_id=os.environ["CLIENT_ID"], client_secret=os.environ["CLIENT_SECRET"],
+                        scopes=["https://www.googleapis.com/auth/youtube.upload"])
+    return build("youtube", "v3", credentials=creds)
+
+
+def upload(video, thumb, title, description, tags):
+    yt = _client()
+    body = {"snippet": {"title": title[:100], "description": description[:4900], "tags": tags,
+                        "categoryId": "25"},  # News & Politics
+            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}}
+    req = yt.videos().insert(part="snippet,status", body=body,
+                             media_body=MediaFileUpload(video, chunksize=-1, resumable=True))
+    resp = None
+    while resp is None:
+        _, resp = req.next_chunk()
+    vid = resp["id"]
+    print("Uploaded: https://youtube.com/shorts/" + vid)
+    try:  # custom thumbnails need a phone-verified channel
+        yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(thumb, mimetype="image/jpeg")).execute()
+        print("Thumbnail set")
+    except Exception as e:
+        print("Thumbnail not set:", e)
+    return vid
