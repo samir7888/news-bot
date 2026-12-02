@@ -35,38 +35,94 @@ def _json(text):
     return json.loads(text)
 
 
+def _http(method, url, **kw):
+    r = requests.request(method, url, timeout=90, **kw)
+    if not r.ok:
+        raise RuntimeError(f"{r.status_code} from {url.split('?')[0]}: {r.text[:300]}")
+    return r.json()
+
+
+def rank_gemini(models):
+    """Pick current text models that support generateContent: stable > preview, newer > older, flash first."""
+    cands = []
+    for m in models:
+        name = m.get("name", "").replace("models/", "")
+        if "generateContent" not in m.get("supportedGenerationMethods", []):
+            continue
+        if not name.startswith("gemini") or re.search(r"image|tts|audio|embed|live|robotics|computer|learnlm|vision|nano|customtools", name):
+            continue
+        ver = re.search(r"gemini-(\d+(?:\.\d+)?)", name)
+        cands.append((
+            0 if re.search(r"preview|exp|latest", name) is None else 1,
+            0 if "flash" in name and "lite" not in name else 1 if "lite" in name else 2,
+            -(float(ver.group(1)) if ver else 0),
+            name))
+    return [c[3] for c in sorted(cands)]
+
+
 def _gemini(prompt):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("no GEMINI_API_KEY")
-    models = [os.environ["GEMINI_MODEL"]] if os.environ.get("GEMINI_MODEL") else ["gemini-2.5-flash", "gemini-2.0-flash"]
+    hdr = {"x-goog-api-key": key}
+    base = "https://generativelanguage.googleapis.com/v1beta"
+    if os.environ.get("GEMINI_MODEL"):
+        models = [os.environ["GEMINI_MODEL"]]
+    else:
+        models = rank_gemini(_http("GET", f"{base}/models?pageSize=200", headers=hdr).get("models", []))[:5]
+        print("gemini candidates:", models)
     last = None
     for m in models:
         try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={key}",
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}},
-                timeout=90)
-            r.raise_for_status()
-            return _json(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+            d = _http("POST", f"{base}/models/{m}:generateContent", headers=hdr,
+                      json={"contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}})
+            out = _json(d["candidates"][0]["content"]["parts"][0]["text"])
+            print("gemini used:", m)
+            return out
         except Exception as e:
             last = e
-    raise last
+            print(f"gemini model {m} failed: {e}")
+    raise last or RuntimeError("no gemini models available")
+
+
+def rank_groq(ids):
+    bad = r"whisper|guard|tts|orpheus|playai|embed|compound|safeguard|prompt"
+    prefs = [r"gpt-oss-120b", r"llama-3\.3-70b", r"llama-4", r"qwen", r"70b|120b", r"llama", r"."]
+    ids = [i for i in ids if not re.search(bad, i)]
+    out = []
+    for p in prefs:
+        out += [i for i in ids if re.search(p, i) and i not in out]
+    return out
 
 
 def _groq(prompt):
     key = os.environ.get("GROQ_API_KEY")
     if not key:
         raise RuntimeError("no GROQ_API_KEY")
-    r = requests.post("https://api.groq.com/openai/v1/chat/completions",
-                      headers={"Authorization": f"Bearer {key}"},
-                      json={"model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
-                            "messages": [{"role": "user", "content": prompt}],
-                            "response_format": {"type": "json_object"}, "temperature": 0.8},
-                      timeout=90)
-    r.raise_for_status()
-    return _json(r.json()["choices"][0]["message"]["content"])
+    hdr = {"Authorization": f"Bearer {key}"}
+    base = "https://api.groq.com/openai/v1"
+    if os.environ.get("GROQ_MODEL"):
+        models = [os.environ["GROQ_MODEL"]]
+    else:
+        models = rank_groq([m["id"] for m in _http("GET", f"{base}/models", headers=hdr).get("data", [])])[:4]
+        print("groq candidates:", models)
+    last = None
+    for m in models:
+        for json_mode in (True, False):
+            try:
+                body = {"model": m, "temperature": 0.8,
+                        "messages": [{"role": "user", "content": prompt + "\nReturn only valid JSON."}]}
+                if json_mode:
+                    body["response_format"] = {"type": "json_object"}
+                d = _http("POST", f"{base}/chat/completions", headers=hdr, json=body)
+                out = _json(d["choices"][0]["message"]["content"])
+                print("groq used:", m)
+                return out
+            except Exception as e:
+                last = e
+                print(f"groq model {m} (json_mode={json_mode}) failed: {e}")
+    raise last or RuntimeError("no groq models available")
 
 
 def _tidy(s):
