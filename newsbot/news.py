@@ -11,17 +11,14 @@ FEEDS = [
     ("BBC News", "http://feeds.bbci.co.uk/news/business/rss.xml"),
     ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"),
     ("NPR", "https://feeds.npr.org/1001/rss.xml"),
-    ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
-    ("The Hindu", "https://www.thehindu.com/news/national/feeder/default.rss"),
-    ("Times of India", "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"),
+    ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html")
 ]
 
 TOPICS = {  # name: (weight, regex)
     "war": (3.0, r"\b(war|strike|strikes|missile|missiles|ceasefire|troops|military|invasion|drone|airstrike|nato|ukraine|gaza|israel|russia|iran|hamas|hezbollah|taiwan|north korea)\b"),
     "us_politics": (3.0, r"\b(trump|white house|congress|senate|republican|republicans|democrat|democrats|vance|tariff|tariffs|supreme court|pentagon|washington)\b"),
     "markets": (2.5, r"\b(stock|stocks|market|markets|fed|inflation|sensex|nifty|dow|nasdaq|s&p|oil|dollar|bitcoin|crypto|interest rate|rates|gold|recession|economy)\b"),
-    "india": (2.5, r"\b(india|indian|modi|delhi|mumbai|rbi|bengaluru|isro|bjp|congress party)\b"),
-    "tech": (1.5, r"\b(ai|openai|nvidia|apple|google|microsoft|tesla|spacex|chip|chips)\b"),
+    "tech": (3.0, r"\b(ai|openai|nvidia|apple|google|microsoft|tesla|spacex|chip|chips)\b")
 }
 BLOCK = re.compile(r"\b(suicide|rape|sexual assault|child abuse|beheaded|molest\w*|self-harm|obituary)\b", re.I)
 STOP = set("the a an and or of to in on for with from by at as is are was were be been it its this that after over into new says say will could would about amid than more has have not but his her their they you your who what how why when".split())
