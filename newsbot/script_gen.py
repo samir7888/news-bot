@@ -35,8 +35,8 @@ def _json(text):
     return json.loads(text)
 
 
-def _http(method, url, **kw):
-    r = requests.request(method, url, timeout=90, **kw)
+def _http(method, url, timeout=90, **kw):
+    r = requests.request(method, url, timeout=timeout, **kw)
     if not r.ok:
         raise RuntimeError(f"{r.status_code} from {url.split('?')[0]}: {r.text[:300]}")
     return r.json()
@@ -69,12 +69,12 @@ def _gemini(prompt):
     if os.environ.get("GEMINI_MODEL"):
         models = [os.environ["GEMINI_MODEL"]]
     else:
-        models = rank_gemini(_http("GET", f"{base}/models?pageSize=200", headers=hdr).get("models", []))[:5]
+        models = rank_gemini(_http("GET", f"{base}/models?pageSize=200", headers=hdr).get("models", []))[:8]
         print("gemini candidates:", models)
     last = None
     for m in models:
         try:
-            d = _http("POST", f"{base}/models/{m}:generateContent", headers=hdr,
+            d = _http("POST", f"{base}/models/{m}:generateContent", headers=hdr, timeout=45,
                       json={"contents": [{"parts": [{"text": prompt}]}],
                             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}})
             out = _json(d["candidates"][0]["content"]["parts"][0]["text"])
