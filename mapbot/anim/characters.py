@@ -64,77 +64,82 @@ class Character:
     # ------------------------------------------------------------------ main
     def draw(self, c, cx, gy, scale, facing, pose, t, emotion="neutral", shadow=True):
         s = self.s
-        k = scale * pose["scale"] * s["size"]
+        # Characters are rendered as small cultural silhouettes: compact body,
+        # thin black curved arms, NO legs.  Scale is intentionally small so
+        # multiple characters fit in frame together.
+        BODY_SCALE = 0.72          # large enough for head to clear a signing table
+        k = scale * pose["scale"] * s["size"] * BODY_SCALE
         if shadow:
-            c.drawOval(skia.Rect.MakeXYWH(cx - 150 * k, gy - 14 * k, 300 * k, 30 * k), blur_paint((0, 0, 0), 9 * k, 90))
+            c.drawOval(skia.Rect.MakeXYWH(cx - 80 * k, gy - 10 * k, 160 * k, 20 * k),
+                       blur_paint((0, 0, 0), 7 * k, 70))
         c.save()
         c.translate(cx, gy)
         c.scale(facing * k, k)
         c.translate(0, pose["dy"])
-        if pose["pivot"] == "feet" and pose["rot"]:
-            c.rotate(pose["rot"])
-        sit = pose["sit"]
-        P = (pose["dx"], -42 + pose["bob"] if sit else -HIP_H + pose["crouch"] + pose["bob"])
-        if pose["pivot"] == "pelvis" and pose["rot"]:
-            c.translate(P[0], P[1])
-            c.rotate(pose["rot"])
-            c.translate(-P[0], -P[1])
+
+        sit  = pose["sit"]
+        # Body pivot point (hip centre, raised because no legs)
+        P    = (pose["dx"], -60 + pose["bob"] if sit else -HIP_H * 0.55 + pose["crouch"] + pose["bob"])
         lean = pose["lean"]
-        TLs = TL * (0.86 if sit else 1.0)
-        Sc = (P[0] + rot(0, -TLs, lean)[0], P[1] + rot(0, -TLs, lean)[1])
+        TLs  = TL * (0.86 if sit else 1.0)
+        # Shoulder centre
+        Sc   = (P[0] + rot(0, -TLs, lean)[0], P[1] + rot(0, -TLs, lean)[1])
         sh_r = (Sc[0] + rot(self.SX * 0.88, 0, lean)[0], Sc[1] + rot(self.SX * 0.88, 0, lean)[1])
         sh_l = (Sc[0] - rot(self.SX * 0.88, 0, lean)[0], Sc[1] - rot(self.SX * 0.88, 0, lean)[1])
         hc_off = rot(0, -(24 + 62), lean + pose["tilt"])
-        Hc = (Sc[0] + hc_off[0], Sc[1] + hc_off[1])
+        Hc   = (Sc[0] + hc_off[0], Sc[1] + hc_off[1])
 
         aura = pose["aura"] or s["aura"]
         if aura:
             ac = hexrgb(s["aura"], (255, 205, 90)) if s["aura"] else (255, 205, 90)
             pulse = 1 + 0.06 * math.sin(t * 3.1)
-            c.drawCircle(Sc[0], Sc[1] - 60, 330 * pulse, rad_paint(Sc[0], Sc[1] - 60, 330 * pulse,
-                                                                    [(*ac, 190), (*ac, 70), (*ac, 0)], [0, 0.5, 1]))
+            c.drawCircle(Sc[0], Sc[1] - 60, 260 * pulse,
+                         rad_paint(Sc[0], Sc[1] - 60, 260 * pulse,
+                                   [(*ac, 160), (*ac, 50), (*ac, 0)], [0, 0.5, 1]))
         if "halo" in s["extras"]:
-            c.drawCircle(Hc[0], Hc[1], 104, strokep(GOLD, 9, 230))
-            c.drawCircle(Hc[0], Hc[1], 104, strokep((255, 240, 180), 22, 70))
-        if "wings" in s["extras"]:
-            self._wings(c, Sc, t)
-        if "tail" in s["extras"]:
-            self._tail(c, P, t)
-        if s["arms"] > 2:
-            self._extra_arms(c, sh_r, sh_l, lean, t)
+            c.drawCircle(Hc[0], Hc[1], 90, strokep(GOLD, 8, 230))
 
-        if s["gender"] == "female":   # long hair falls behind the body
-            c.save(); c.translate(Hc[0], Hc[1]); c.rotate(lean + pose["tilt"])
-            back = smooth([(-62, -30), (-70, 60), (-80, 190), (-30, 250), (30, 250), (80, 190), (70, 60), (62, -30), (0, -70)])
-            outlined(c, back, self.hair, 4)
-            c.restore()
-        # far arm (left)
-        lj, le = ik(sh_l, (sh_l[0] + pose["lh"][0], sh_l[1] + pose["lh"][1]), UA, FA, "down")
-        self._arm(c, sh_l, lj, le, far=True)
-        # legs
-        feet = {}
-        if sit:
-            self._crossed_legs(c)
-        else:
-            for side, key in ((-1, "lf"), (1, "rf")):
-                hip = (P[0] + side * self.HX * 0.55, P[1] + 8)
-                tgt = (P[0] * 0 + side * self.HX * 0.6 + pose[key][0], -pose[key][1])
-                j, e = ik(hip, tgt, TH, SH, "forward")
-                self._leg(c, hip, j, e, far=(side == -1))
-        self._lower(c, P, pose, t, sit)
+        # Far (left) thin arm — behind torso
+        lh_tgt = (sh_l[0] + pose["lh"][0], sh_l[1] + pose["lh"][1])
+        self._thin_arm(c, sh_l, lh_tgt, far=True)
+
+        # Torso silhouette (no legs)
         self._torso(c, P, lean, TLs)
-        # heads
+
+        # Head
         c.save()
         c.translate(Hc[0], Hc[1])
         c.rotate(lean + pose["tilt"])
         self._heads(c, emotion, t)
         c.restore()
-        # near arm (right)
-        rj, re = ik(sh_r, (sh_r[0] + pose["rh"][0], sh_r[1] + pose["rh"][1]), UA, FA, "down")
-        self._arm(c, sh_r, rj, re, far=False)
+
+        # Near (right) thin arm — in front of torso
+        rh_tgt = (sh_r[0] + pose["rh"][0], sh_r[1] + pose["rh"][1])
+        self._thin_arm(c, sh_r, rh_tgt, far=False)
+
+        # Props held in the right hand
+        re = rh_tgt        # end-effector for props
+        le = lh_tgt
         self._props(c, pose, le, re, t)
         c.restore()
         return {"head": Hc, "hand": re}
+
+    # ------------------------------------------------------------------ thin arm
+    def _thin_arm(self, c, shoulder, hand, far=False):
+        """Single thin black curved line from shoulder to hand — no IK skeleton."""
+        sx, sy = shoulder
+        hx, hy = hand
+        # Control point: elbow pushes outward and slightly down for a natural arc
+        mx  = (sx + hx) / 2 + (40 if not far else -40)
+        my  = (sy + hy) / 2 + 30
+        path = skia.Path()
+        path.moveTo(sx, sy)
+        path.quadTo(mx, my, hx, hy)
+        alpha = 180 if far else 240
+        c.drawPath(path, strokep((10, 8, 8), 7, alpha))
+        # small hand dot
+        c.drawCircle(hx, hy, 10, fillp(self.skin, alpha))
+        c.drawCircle(hx, hy, 10, strokep((10, 8, 8), 3, alpha))
 
     # ------------------------------------------------------------------ body
     def _limb(self, c, a, j, e, w1, w2, color, color2=None):
@@ -211,48 +216,36 @@ class Character:
         SX, HX = self.SX, self.HX
         fem = s["gender"] == "female"
         waist = 0.66 if fem else 0.8
-        pts = [(-HX * 1.15, 0), (-SX * waist, -TLs * 0.42), (-SX * 1.0, -TLs * 0.8), (-SX * 0.98, -TLs),
-               (SX * 0.98, -TLs), (SX * 1.0, -TLs * 0.8), (SX * waist, -TLs * 0.42), (HX * 1.15, 0)]
+        # Body shape tapers at bottom (no legs) — like a chess piece or puppet silhouette
+        pts = [(-HX * 0.9, 0), (-SX * waist, -TLs * 0.42), (-SX * 1.0, -TLs * 0.8), (-SX * 0.98, -TLs),
+               (SX * 0.98, -TLs), (SX * 1.0, -TLs * 0.8), (SX * waist, -TLs * 0.42), (HX * 0.9, 0),
+               (HX * 0.5, 32), (-HX * 0.5, 32)]   # rounded bottom hem, no legs
         c.save()
         c.translate(P[0], P[1])
         c.rotate(lean)
         path = smooth(pts)
         base = self.skin if s["upper"] == "bare" else (self.outfit if s["upper"] == "tunic" else (66, 76, 98))
         outlined(c, path, base, 5)
-        if s["upper"] == "bare":
-            c.drawLine(-SX * 0.5, -TLs * 0.86, -8, -TLs * 0.8, strokep(shade(self.skin, 0.82), 3))
-            c.drawLine(SX * 0.5, -TLs * 0.86, 8, -TLs * 0.8, strokep(shade(self.skin, 0.82), 3))
-            if not fem:
-                c.drawCircle(0, -TLs * 0.3, 3, fillp(shade(self.skin, 0.8)))
-            # sacred thread / sash
-            sash = skia.Path()
-            sash.moveTo(-SX * 0.85, -TLs + 6); sash.lineTo(-SX * 0.55, -TLs + 4)
-            sash.lineTo(SX * 0.85, -TLs * 0.25); sash.lineTo(SX * 0.6, -TLs * 0.18); sash.close()
-            outlined(c, sash, self.outfit2, 3)
-        elif s["upper"] == "tunic":
+        if s["upper"] == "tunic":
             c.drawLine(0, -TLs + 4, 0, -TLs * 0.55, strokep(self.outfit2, 6))
             c.drawLine(-SX * 0.98, -TLs * 0.85, SX * 0.98, -TLs * 0.85, strokep(shade(self.outfit, 0.8), 3))
-        else:
-            plate = smooth([(-SX * 0.7, -TLs * 0.96), (SX * 0.7, -TLs * 0.96), (SX * 0.6, -TLs * 0.45), (0, -TLs * 0.32), (-SX * 0.6, -TLs * 0.45)])
+        elif s["upper"] == "armor":
+            plate = smooth([(-SX * 0.7, -TLs * 0.96), (SX * 0.7, -TLs * 0.96),
+                            (SX * 0.6, -TLs * 0.45), (0, -TLs * 0.32), (-SX * 0.6, -TLs * 0.45)])
             outlined(c, plate, GOLD, 4)
-            c.drawLine(0, -TLs * 0.96, 0, -TLs * 0.35, strokep(shade(GOLD, 0.7), 3))
-        if "garland" in s["extras"] or s["upper"] == "bare":
-            g = skia.Path()
-            g.moveTo(-SX * 0.55, -TLs + 4)
-            g.quadTo(0, -TLs * 0.45, SX * 0.55, -TLs + 4)
-            c.drawPath(g, strokep(GOLD, 9))
-            c.drawPath(g, strokep((255, 235, 150), 3))
-            if "garland" in s["extras"]:
-                c.drawPath(g, strokep((240, 90, 130), 6, 200))
-        if "snake" in s["extras"]:
-            sn = skia.Path()
-            sn.moveTo(-SX * 0.7, -TLs + 2)
-            sn.cubicTo(-SX * 0.4, -TLs * 0.55, SX * 0.5, -TLs * 0.9, SX * 0.8, -TLs * 0.55)
-            c.drawPath(sn, strokep(OUT, 17))
-            c.drawPath(sn, strokep((80, 160, 110), 11))
-            oval(c, SX * 0.82, -TLs * 0.5, 13, 9, (80, 160, 110), 3)
-        c.drawRect(skia.Rect.MakeLTRB(-HX * 1.15, -14, HX * 1.15, 2), fillp(GOLD))   # belt
-        c.drawRect(skia.Rect.MakeLTRB(-HX * 1.15, -14, HX * 1.15, 2), strokep(OUT, 3))
+        elif s["upper"] == "bare":
+            if "garland" in s["extras"] or True:
+                g = skia.Path()
+                g.moveTo(-SX * 0.55, -TLs + 4)
+                g.quadTo(0, -TLs * 0.45, SX * 0.55, -TLs + 4)
+                c.drawPath(g, strokep(GOLD, 9))
+                c.drawPath(g, strokep((255, 235, 150), 3))
+        # Robe/dhoti hem at the bottom
+        if s["lower"] in ("dhoti", "skirt"):
+            c.drawLine(-HX * 0.6, 24, HX * 0.6, 24, strokep(GOLD, 6))
+            c.drawLine(-HX * 0.5, 30, HX * 0.5, 30, strokep(shade(self.outfit2, 0.8), 3))
+        c.drawRect(skia.Rect.MakeLTRB(-HX * 0.9, -14, HX * 0.9, 2), fillp(GOLD))   # belt
+        c.drawRect(skia.Rect.MakeLTRB(-HX * 0.9, -14, HX * 0.9, 2), strokep(OUT, 3))
         c.restore()
 
     def _tail(self, c, P, t):

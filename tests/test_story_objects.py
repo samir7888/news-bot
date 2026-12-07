@@ -48,10 +48,25 @@ class StoryObjectTests(unittest.TestCase):
     def test_story_objects_are_filtered_and_clamped(self):
         result = storyboard._validate(self._storyboard([{"id": "analyst"}]))
 
-        self.assertEqual(OBJECTS, ["clock", "train", "calendar", "compass"])
-        self.assertEqual(result["scenes"][1]["objects"], [{
-            "type": "clock", "x": 0.9, "y": 0.15, "scale": 1.0, "start": 6.0,
-        }])
+        # OBJECTS list now includes prop types for story scenes
+        self.assertIn("clock", OBJECTS)
+        self.assertIn("scroll", OBJECTS)
+        self.assertIn("quill", OBJECTS)
+        self.assertIn("table", OBJECTS)
+
+        # The clock from the LLM (out-of-range values clamped) should be present
+        story_objects = result["scenes"][1]["objects"]
+        types = [o["type"] for o in story_objects]
+        self.assertIn("clock", types)
+        # clamped values
+        clock = next(o for o in story_objects if o["type"] == "clock")
+        self.assertEqual(clock["x"], 0.9)
+        self.assertEqual(clock["y"], 0.15)
+        self.assertEqual(clock["scale"], 1.0)
+        self.assertEqual(clock["start"], 6.0)
+        # treaty-signing objects should be auto-injected
+        self.assertIn("scroll", types)
+        self.assertIn("quill", types)
 
     def test_story_without_a_valid_actor_falls_back_to_a_map(self):
         result = storyboard._validate(self._storyboard([]))

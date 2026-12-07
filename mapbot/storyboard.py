@@ -82,7 +82,7 @@ RULE A - PUPPET CHARACTERS (strict):
 SCENE KINDS
 1. "globe": spinning 3D globe, scene 1 only. Fields: "globe": {"from_lon","lon","lat"}, "highlight": [{"country","color"}], "title": hook (max 6 words), "visual_intent": "zoom_in".
 2. "map": flat animated map. Most beats. Add "camera_move": one of %CAMERA_MOVES%; never "hold"; use "view_end" for a destination.
-3. "story": 1-2 puppet actors on a painted event background. Fields: "bg": {"type": one of %TYPES%, "time": dawn|day|dusk|night, "mood": one of %MOODS%}, "actors": 1-2 of {"id","x","facing","action","emotion"}, "objects": up to 2 of {"type": one of %OBJECTS%}, "effects", "camera", "focus", "shake", "story_event", "story_people".
+3. "story": 1-2 puppet actors on a painted event background. Fields: "bg": {"type": one of %TYPES%, "time": dawn|day|dusk|night, "mood": one of %MOODS%}, "actors": 1-2 of {"id","x","facing","action","emotion"}, "objects": up to 4 of {"type": one of %OBJECTS%, "x": 0-1, "y": 0-1, "scale": 0.4-1.0, "start": seconds}, "effects", "camera", "focus", "shake", "story_event", "story_people". ALWAYS include context-appropriate objects: a signing/treaty scene needs table+scroll+quill+candle+inkwell; a coronation needs crown_box+candles; a voyage needs map_scroll+compass. Use action "sign" for signing/writing, "present" for speeches, "kneel" for coronations.
 4. "chart": a full-screen verified chart. Fields: "chart": {"type": one of %CHART_TYPES%, "title": max 7 words, "unit": "US$"|"%"|"people"|"years", "data": [{"label","value","flag","color"}], "start": seconds, "source": "World Bank, YEAR"|"Research notes, YEAR", "indicator": optional World Bank code/name, "iso": optional ISO3, "year_from": optional, "year_to": optional}.
    - If you set "indicator" and "iso", the renderer fetches the REAL World Bank series and replaces the values. Set every value to 0 - do NOT invent numbers.
    - For a ranking of countries, set "indicator" and give each data item a "flag" ISO3 code; values are replaced with real latest values.
@@ -96,7 +96,8 @@ SCENE KINDS
 
 MAP SCENE FIELDS (all optional except view; every element has "start" = seconds after the scene begins, 0-5, stagger them along the narration):
 - "style": modern (default) | dark (modern politics/conflict) | parchment (anything before 1800; add "year").
-- "view": ONE of {"fit": [country names], "margin": 1.3-2.0} | {"fit_points": [place, place], "margin": 1.5} | {"center": place, "span": degrees of latitude visible: world 140, continent 80-120, region 25-60, country 8-22, city 1-4}. Optional "view_end" moves toward a destination.
+- "view": ONE of {"fit": [country names], "margin": 1.3-2.0} | {"fit_points": [place, place], "margin": 1.5} | {"center": place, "span": degrees of latitude visible: world 140, continent 80-120, region 25-60, country 8-22, city 1-4}. Add "view_end" to move toward a destination.
+- CAMERA TRAVEL RULE: whenever the narration moves from one country (or region) to another, you MUST set "view_end" to the destination so the camera visibly travels there. Set "view" to the origin and "view_end" to the destination. Use "camera_move": "push_in" when zooming into a city, "pull_out" when zooming back to a wider area, "travel_east"/"travel_west"/"travel_north"/"travel_south" only when no "view_end" is provided. Prefer "view_end" over "camera_move" whenever the destination differs from the origin.
 - "highlight": [{"country","color","start","reveal":"fade"|"wipe_ns"}]. Colours #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow.
 - "labels": [{"text": max 5 words, "at": place, "style": pill|tag|small|title|number, "flag": optional country name, "start": s}] (max 6). Text is auto-fitted and never clipped; keep it short.
 - "arrows": [{"from","to","color","start","curve","value": optional trade volume}] (max 5). Width grows with "value".
@@ -106,13 +107,13 @@ MAP SCENE FIELDS (all optional except view; every element has "start" = seconds 
 - "routes": [{"points":[place,place,...],"color","start","icon":"ship"|"plane","value": optional}] animated trade/voyage route with a moving ship or plane.
 - "pulses": [place,...] pulsing city/event dots.
 - "stat": {"value":"4,270 km","label":"max 4 words","sub":"optional short line","start":s,"pos":"top"|"bottom"} (2-4 per video).
-- "year": "1541" badge. "title": big text at the top, max 8 words.
+- "year": "1541" badge (small top-left pill). "title": big text at the top, max 8 words. NEVER set "title" to the same value as "year"; use one or the other, not both.
 - "transition": entering this scene: one of %TRANS%.
 A "place" is a country name, a city from this list, or [lat, lon]: %CITIES%.
 
 TEXT RULES: every title/label/card is auto-fitted inside 6% side margins and wrapped to at most 2 lines. Minimum label 38 px and sub-line 30 px. Never write text that needs truncation. Fact card = a big number + a label of at most 4 words. Do not put a card where the captions sit (bottom of the frame).
 
-CAMERA: every map scene must move (zoom, pan, or push). Never use the same view for more than 2 consecutive scenes. Use multi-level zooms world -> region -> country -> city. For tiny places such as Singapore use a city-level span (1-4 degrees) so the coastline is visible.
+CAMERA: every map scene must move (zoom, pan, or push). Never use the same view for more than 2 consecutive scenes. Use multi-level zooms world -> region -> country -> city. For tiny places such as Singapore use a city-level span (1-4 degrees) so the coastline is visible. When the narration is about a single country, use {"fit": ["CountryName"], "margin": 1.4} so that country fills the frame; never show a world-level view when talking about one country. When zooming into a city, use {"center": "city name", "span": 2-4} and set "view_end" to push in further so the city area is visible. For cross-country travel (e.g. from France to Russia), set "view" to the origin and "view_end" to the destination using {"fit": ["DestinationCountry"]} so the camera smoothly pans there.
 
 CHARACTERS (only for valid story scenes, keep to at most 4): "characters" maps a name to a puppet spec with fields look (modern|traditional), gender (male|female), head (human), skin/hair/outfit/outfit2 (hex), crown (helmet|feathers|turban|kirita|jata|hair_bun|none), upper (bare|tunic|armor), lower (dhoti|skirt|pants|none), build (slim|normal|heavy), prop (none|sword|spear|musket|flag|bow|axe|shield|mace), extras (beard|moustache|tilak).
 
@@ -421,7 +422,19 @@ def _map_scene(g, s, i, intent=None):
         names = [h["country"] for h in out["highlight"]]
         view = {"fit": names[:3], "margin": 1.7} if names else {"center": [20, 10], "span": 110}
     out["view"] = view
-    out["view_end"] = _view(g, s.get("view_end"))
+    view_end = _view(g, s.get("view_end"))
+    # Auto-generate view_end: if the scene has highlights but no explicit view_end,
+    # and "view" is not already a fit of exactly those countries, animate into them.
+    if view_end is None and out["highlight"]:
+        hl_names = [h["country"] for h in out["highlight"]]
+        view_fit_names = sorted(view.get("fit") or [])
+        hl_sorted = sorted(hl_names[:3])
+        if view_fit_names != hl_sorted:
+            # Only auto-travel when the highlights are a tighter zoom than the view.
+            cs = [g.find(n) for n in hl_names[:3] if g.find(n)]
+            if cs:
+                view_end = {"fit": [c.name for c in cs], "margin": 1.5}
+    out["view_end"] = view_end
     return out
 
 
@@ -524,14 +537,88 @@ def _size_scene(g, s):
     return out
 
 
+def _story_objects(event, existing):
+    """Return a list of scene objects inferred from the event description.
+
+    Objects derived from keywords fill in what the LLM left blank.
+    Existing objects from the LLM are kept and merged (no duplicates).
+    """
+    ev = (event or "").lower()
+    inferred = []
+
+    # Signing / treaty events
+    if re.search(r"sign|treaty|agreement|charter|declar", ev):
+        inferred = [
+            # Table: centred, sits at waist height (GY=1400, table top ~y=0.615)
+            # scale=1.0 on a table drawn ±240px wide → 480px ≈ 44% of W  ✓
+            {"type": "table",   "x": 0.50, "y": 0.615, "scale": 0.90, "start": 0.0},
+            # Scroll flat on the table: same x, slightly above table centre
+            {"type": "scroll",  "x": 0.46, "y": 0.605, "scale": 0.28, "start": 0.2},
+            # Quill leaning over scroll, right of centre
+            {"type": "quill",   "x": 0.56, "y": 0.590, "scale": 0.22, "start": 0.5},
+            # Candle on the right end of the table
+            {"type": "candle",  "x": 0.68, "y": 0.600, "scale": 0.20, "start": 0.1},
+            # Inkwell left of scroll
+            {"type": "inkwell", "x": 0.38, "y": 0.608, "scale": 0.18, "start": 0.1},
+        ]
+    # Coronation / crowning
+    elif re.search(r"coronation|crown|throne|enthron", ev):
+        inferred = [
+            {"type": "crown_box", "x": 0.50, "y": 0.615, "scale": 0.30, "start": 0.3},
+            {"type": "candle",    "x": 0.34, "y": 0.605, "scale": 0.20, "start": 0.1},
+            {"type": "candle",    "x": 0.66, "y": 0.605, "scale": 0.20, "start": 0.1},
+        ]
+    # Map / voyage / expedition
+    elif re.search(r"voyage|sail|map|chart|navigat|explor|land", ev):
+        inferred = [
+            {"type": "map_scroll", "x": 0.48, "y": 0.605, "scale": 0.26, "start": 0.2},
+            {"type": "compass",    "x": 0.65, "y": 0.600, "scale": 0.18, "start": 0.4},
+        ]
+    # Battle / surrender
+    elif re.search(r"battle|surrender|attack|defeat|war|invad", ev):
+        inferred = [
+            {"type": "scroll", "x": 0.50, "y": 0.605, "scale": 0.24, "start": 0.6},
+        ]
+    # Speech / announcement
+    elif re.search(r"speech|declar|announc|elected|proclam", ev):
+        inferred = [
+            {"type": "scroll",  "x": 0.50, "y": 0.600, "scale": 0.24, "start": 0.3},
+            {"type": "candle",  "x": 0.68, "y": 0.600, "scale": 0.20, "start": 0.1},
+        ]
+
+    # Merge: keep all existing types, add inferred ones that aren't already present
+    existing_types = {o["type"] for o in existing}
+    for obj in inferred:
+        if obj["type"] not in existing_types:
+            existing.append(obj)
+    return existing[:6]
+
+
+def _story_action_for_event(event, llm_action):
+    """Override or confirm the actor action based on the event keyword."""
+    ev = (event or "").lower()
+    if re.search(r"sign|treaty|agreement|charter|declar", ev):
+        return "sign"
+    if re.search(r"speech|announc|proclam|elected", ev):
+        return "present"
+    if re.search(r"coronation|crown|enthron", ev):
+        return "kneel"
+    if re.search(r"voyage|sail|navigat", ev):
+        return "point"
+    # keep what the LLM chose if it's reasonable
+    return llm_action if llm_action in ACTIONS else "idle"
+
+
 def _story_scene(g, s, i, valid, bg_type, people):
     actors = []
     lower = s.get("_lower", {})
+    event = _clean_text(s.get("story_event", ""))
     for a in (s.get("actors") or [])[:2]:
         key = lower.get(str(a.get("id", "")).lower())
         if not key:
             continue
-        act = a.get("action") if a.get("action") in ACTIONS else "idle"
+        llm_act = a.get("action") if a.get("action") in ACTIONS else "idle"
+        act = _story_action_for_event(event, llm_act)
         fac = a.get("facing") if a.get("facing") in ("left", "right") else None
         x = _num(a.get("x"), 0.5, -0.3, 1.3)
         it = {"id": key, "x": x, "facing": (1 if fac == "right" else -1) if fac else 0, "action": act,
@@ -547,13 +634,15 @@ def _story_scene(g, s, i, valid, bg_type, people):
             a["facing"] = (1 if sum(others) / len(others) >= a["x"] else -1) if others else (1 if a["x"] < 0.5 else -1)
     bg = s.get("bg") or {}
     f = s.get("focus") or [0.5, 0.62]
+    # Build objects: start from what the LLM provided, then fill in from event keywords
     objects = []
-    for obj in (s.get("objects") or [])[:2]:
+    for obj in (s.get("objects") or [])[:4]:
         if isinstance(obj, dict) and obj.get("type") in OBJECTS:
             objects.append({"type": obj["type"], "x": _num(obj.get("x"), 0.5, 0.1, 0.9),
-                            "y": _num(obj.get("y"), 0.48, 0.15, 0.75),
+                            "y": _num(obj.get("y"), 0.72, 0.15, 0.85),
                             "scale": _num(obj.get("scale"), 0.65, 0.35, 1.0),
-                            "start": _num(obj.get("start"), 0.4, 0, 6)})
+                            "start": _num(obj.get("start"), 0.0, 0, 6)})
+    objects = _story_objects(event, objects)
     return {"kind": "story", "visual_intent": "story",
             "bg": {"type": bg_type if bg_type in TYPES else (bg.get("type") if bg.get("type") in TYPES else "palace"),
                    "time": bg.get("time") if bg.get("time") in ("dawn", "day", "dusk", "night") else "day",
@@ -562,7 +651,7 @@ def _story_scene(g, s, i, valid, bg_type, people):
             "effects": [e for e in (s.get("effects") or []) if e in EFFECTS][:3],
             "camera": s.get("camera") if s.get("camera") in CAMERAS else "zoom_in",
             "focus": [_num(f[0] if len(f) > 0 else 0.5, 0.5, 0.2, 0.8), _num(f[1] if len(f) > 1 else 0.62, 0.62, 0.3, 0.8)],
-            "shake": bool(s.get("shake")), "story_event": _clean_text(s.get("story_event", ""))[:60],
+            "shake": bool(s.get("shake")), "story_event": event,
             "story_people": people, "story_bg": bg_type}
 
 

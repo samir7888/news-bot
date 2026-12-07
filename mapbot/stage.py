@@ -20,13 +20,19 @@ class Stage:
             if kind == "story":
                 self.pidx[i] = n; n += 1
             elif kind in ("map", "globe", "merge_split", "size_compare"):
+                if kind != "map":
+                    # Globe / merge / size scenes break camera continuity.
+                    self.map._last_exit_cam = None
                 self.map.prepare(s)
             elif kind == "chart":
                 self.visuals[i] = ChartScene(s)
+                self.map._last_exit_cam = None   # chart scenes break map continuity
             elif kind == "timeline":
                 self.visuals[i] = TimelineScene(s)
+                self.map._last_exit_cam = None
             elif kind == "flag_compare":
                 self.visuals[i] = FlagCompareScene(s)
+                self.map._last_exit_cam = None
 
     def frame(self, i, lt, D):
         sc = self.scenes[i]

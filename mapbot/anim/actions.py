@@ -4,7 +4,7 @@ import math
 from .skx import kf, ease
 
 ACTIONS = ["idle", "walk", "run", "attack", "shoot", "pray", "meditate", "bow", "point", "cast",
-           "roar", "fall", "kneel", "fly", "laugh", "hips", "grow", "lift"]
+           "roar", "fall", "kneel", "fly", "laugh", "hips", "grow", "lift", "sign", "present"]
 MOVING = {"walk", "run", "fly"}
 
 
@@ -190,3 +190,27 @@ def _lift(p, t):
     p["rf"], p["lf"] = (42, 0), (-42, 0)
     p["crouch"] = 10 + 4 * b
     p["prop_dir"] = -90
+
+
+def _sign(p, t):
+    """Writing/signing action: right hand moves in a small looping script motion
+    over a table, left hand rests on the scroll to hold it flat."""
+    # right hand traces a writing loop
+    wx = 20 + 28 * math.cos(t * 3.8)
+    wy = 155 + 18 * math.sin(t * 3.8)
+    p["rh"] = (wx, wy)
+    p["lh"] = (-60, 148)       # left hand steadies the scroll
+    p["lean"] = 6 + 2 * math.sin(t * 1.1)
+    p["tilt"] = 8
+    p["rf"], p["lf"] = (30, 0), (-30, 0)
+    p["prop_dir"] = -68
+    p["prop_hand"] = "r"
+
+
+def _present(p, t):
+    """One hand raised open toward viewer, the other at side — formal presentation."""
+    b = math.sin(2 * math.pi * t / 2.8)
+    p["rh"] = (130 + 6 * b, -60 + 4 * b)   # raised presenting hand
+    p["lh"] = (-30, 180)
+    p["lean"] = -3 + b
+    p["rf"], p["lf"] = (30, 0), (-30, 0)

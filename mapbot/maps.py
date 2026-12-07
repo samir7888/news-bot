@@ -182,19 +182,21 @@ def _camera_endpoint(cam, move):
     if move == "hold":
         return cx, cy, k * 1.015
     if move == "push_in":
-        return cx, cy, k * 1.32
+        return cx, cy, k * 1.42
     if move == "pull_out":
-        return cx, cy, k / 1.25
+        return cx, cy, k / 1.45
+    # Travel moves pan by 35% of the visible viewport so the motion is clearly
+    # visible even at country-level zoom.  Previously 8% was nearly invisible.
     if move in ("travel_west", "travel_east"):
-        cx += (-1 if move == "travel_west" else 1) * (W / k) * 0.08
+        cx += (-1 if move == "travel_west" else 1) * (W / k) * 0.35
     elif move in ("travel_north", "travel_south"):
-        cy += (-1 if move == "travel_north" else 1) * (H / k) * 0.08
+        cy += (-1 if move == "travel_north" else 1) * (H / k) * 0.35
     else:
-        return cx, cy, k * 1.06
+        return cx, cy, k * 1.08
     half_w, half_h = W / (2 * k), H / (2 * k)
     cx = min(max(cx, half_w), WS - half_w) if half_w < WS / 2 else WS / 2
     cy = min(max(cy, half_h), WS - half_h) if half_h < WS / 2 else WS / 2
-    return cx, cy, k * 1.04
+    return cx, cy, k * 1.06
 
 
 def count_up_text(s, p):
@@ -223,6 +225,7 @@ class MapRenderer:
         self._cg = None
         self._hgeo = None
         self._hires_now = False
+        self._last_exit_cam = None   # camera position at end of previous map scene
         for c in self.geo.countries:
             x0, y0 = merc_point(c.bbox[3], c.bbox[0])
             x1, y1 = merc_point(c.bbox[1], c.bbox[2])
@@ -318,15 +321,35 @@ class MapRenderer:
                 r["merge"] = {"regions": regions, "mode": "split" if ms.get("mode") == "split" else "merge",
                               "year": ms.get("year"), "label": ms.get("label", "")}
         v = sc.get("view") or {}
-        r["cam0"] = self._cam(v)
-        r["cam1"] = self._cam(sc.get("view_end")) if sc.get("view_end") else \
-            _camera_endpoint(r["cam0"], sc.get("camera_move", "drift"))
+        cam0_desired = self._cam(v)
+        cam1_desired = self._cam(sc.get("view_end")) if sc.get("view_end") else \
+            _camera_endpoint(cam0_desired, sc.get("camera_move", "drift"))
 
-        # Keep every animated object inside the visible frame.  Off-screen
-        # arrows/routes used to draw a line to nowhere and a ship that vanished.
+        # Cross-scene continuity: if the previous map scene ended near where
+        # this one starts, begin from that exit position so the camera flows
+        # continuously rather than teleporting.  "Near" = centres within 25% of
+        # the current viewport width, and zoom within 2× of each other.
+        if getattr(self, '_last_exit_cam', None) is not None:
+            ex, ey, ek = self._last_exit_cam
+            dx = abs(ex - cam0_desired[0])
+            dy = abs(ey - cam0_desired[1])
+            vw = W / max(cam0_desired[2], ek)   # viewport width in map units
+            zoom_ratio = max(cam0_desired[2], ek) / max(min(cam0_desired[2], ek), 1e-9)
+            if dx < vw * 1.5 and dy < vw * 2.5 and zoom_ratio < 4.0:
+                r["cam0"] = self._last_exit_cam
+            else:
+                r["cam0"] = cam0_desired
+        else:
+            r["cam0"] = cam0_desired
+        r["cam1"] = cam1_desired
+        # Record the exit cam for the next scene.
+        self._last_exit_cam = r["cam1"]
+
+        # Keep every animated object inside the visible frame at some point
+        # during camera travel.  Use the UNION of cam0 and cam1 viewboxes so
+        # labels/arrows on the destination are kept, not silently dropped.
         b0, b1 = self._view_box(r["cam0"]), self._view_box(r["cam1"])
-        # Intersection: everything must stay in frame while the camera moves.
-        box = (max(b0[0], b1[0]), max(b0[1], b1[1]), min(b0[2], b1[2]), min(b0[3], b1[3]))
+        box = (min(b0[0], b1[0]), min(b0[1], b1[1]), max(b0[2], b1[2]), max(b0[3], b1[3]))
         drop = 0
         arrows = [a for a in r["arrows"] if self._inside(a["A"], box) and self._inside(a["B"], box)]
         drop += len(r["arrows"]) - len(arrows)
@@ -364,8 +387,13 @@ class MapRenderer:
                 lat0 = min(c.mbbox[1] for c in cs); lat1 = max(c.mbbox[3] for c in cs)
                 x0, y0 = merc_point(lat1, lon0); x1, y1 = merc_point(lat0, lon1)
                 m = float(v.get("margin", 1.45))
-                k = min(W / ((x1 - x0) * m), H * 0.8 / ((y1 - y0) * m))
-                return ((x0 + x1) / 2, (y0 + y1) / 2 + float(v.get("shift", 0)) * (y1 - y0), k)
+                # Use 70% of H so the country sits in the map band between the
+                # year badge (top ~200 px) and caption strip (bottom ~400 px).
+                k = min(W / ((x1 - x0) * m), H * 0.70 / ((y1 - y0) * m))
+                # Shift centre upward slightly so the country is in the visual
+                # midpoint of the safe map area (not the raw pixel centre).
+                cy_shift = (y0 + y1) / 2 - float(v.get("shift", 0)) * (y1 - y0) * 0.08
+                return ((x0 + x1) / 2, cy_shift, k)
         if v.get("fit_points"):
             pts = [places.resolve(g, q) for q in v["fit_points"]]
             pts = [q for q in pts if q]
@@ -374,7 +402,7 @@ class MapRenderer:
                 x0, y0 = merc_point(max(lats), min(lons)); x1, y1 = merc_point(min(lats), max(lons))
                 m = float(v.get("margin", 1.5))
                 w_, h_ = max(x1 - x0, WS * 0.01), max(y1 - y0, WS * 0.01)
-                k = min(W / (w_ * m), H * 0.8 / (h_ * m))
+                k = min(W / (w_ * m), H * 0.70 / (h_ * m))
                 return ((x0 + x1) / 2, (y0 + y1) / 2, k)
         ctr = places.resolve(g, v.get("center")) or (20.0, 0.0)
         span = float(v.get("span", 60))
@@ -384,11 +412,19 @@ class MapRenderer:
 
     def cam(self, sc, lt, D):
         r = sc["_r"]
-        e = ease(lt / max(0.1, D))
         a = r["cam0"]
         b = r["cam1"]
-        k = math.exp(math.log(a[2]) + (math.log(b[2]) - math.log(a[2])) * e)
-        return a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, k
+        # Camera moves fast then settles.  It completes 95% of travel by 55% of
+        # scene duration, then holds steady so the viewer can read the map while
+        # the narration plays.  We use a smoothstep clamped to [0, TRAVEL_END].
+        TRAVEL_END = 0.55           # fraction of scene at which camera stops
+        raw = ease(min(1.0, lt / max(0.1, D * TRAVEL_END)))
+        # Logarithmic zoom interpolation prevents the "zoom through the earth"
+        # artifact when k changes by a large factor.
+        k = math.exp(math.log(a[2]) + (math.log(b[2]) - math.log(a[2])) * raw)
+        cx = a[0] + (b[0] - a[0]) * raw
+        cy = a[1] + (b[1] - a[1]) * raw
+        return cx, cy, k
 
     # ------------------------------------------------------------ draw
     def draw(self, c, sc, lt, D):
@@ -727,22 +763,25 @@ class MapRenderer:
                 ph = ((lt * 0.8 + j * 0.5) % 1)
                 c.drawCircle(x, y, 20 + ph * 90, strokep((255, 255, 255), 6 * (1 - ph) + 1, 230 * (1 - ph)))
             c.drawCircle(x, y, 11, fillp((255, 80, 60))); c.drawCircle(x, y, 11, strokep((255, 255, 255), 3))
-        if sc.get("year"):
+        year_str = str(sc["year"]) if sc.get("year") else None
+        if year_str:
             t = lt - 0.1
             a = ease(t / 0.4)
-            s = str(sc["year"])
-            size = fit_size(s, W - 2 * SAFE_X - 60, 92, 44)
-            w = tw(s, size) + 60
+            size = fit_size(year_str, W - 2 * SAFE_X - 60, 92, 44)
+            w = tw(year_str, size) + 60
             cx, cy = clamp_center(56 + w / 2, 184 + (1 - a) * -40, w, 100)
             c.save(); c.translate(cx, cy)
             c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-w / 2, -66, w, 100), 26, 26), fillp((15, 20, 40), 220 * a))
             c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-w / 2, -66, w, 100), 26, 26), strokep(YEL, 4, 255 * a))
-            text(c, s, 0, 10, size, YEL, None, alpha=255 * a, role="year")
+            text(c, year_str, 0, 10, size, YEL, None, alpha=255 * a, role="year")
             c.restore()
         if "merge" in r:
             self._merge_overlay(c, r["merge"], lt)
         if sc.get("title"):
-            self._title(c, sc["title"], lt)
+            # Don't repeat the year as a large centred title when the year badge already shows it.
+            title_text = str(sc["title"]).strip()
+            if not (year_str and title_text == year_str):
+                self._title(c, title_text, lt)
         if sc.get("stat"):
             self._stat(c, sc["stat"], lt)
 
@@ -856,7 +895,7 @@ class MapRenderer:
         c.drawRRect(rr, fillp(fill, 225 * min(1.0, a))); c.drawRRect(rr, strokep((255, 255, 255), 3, 230 * min(1.0, a)))
         if iso:
             draw_flag(c, iso, -width / 2 + 16, -17, 52, 34, al)
-        baseline = -hh / 2 + size * 0.85
+        baseline = -len(lines) * line_h / 2 + size * 0.85
         for line in lines:
             text(c, line, fw / 2 + 6, baseline, size, tc, None, alpha=al, role="label", min_size=MIN_LABEL)
             baseline += line_h

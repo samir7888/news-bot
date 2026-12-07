@@ -16,7 +16,7 @@ TIME = {
 TYPES = ["sky", "mountain", "forest", "ocean", "city", "palace", "temple", "battlefield", "cave", "cosmos", "river", "fire"]
 MOODS = ["calm", "tense", "epic", "dark", "divine"]
 EFFECTS = ["embers", "sparks", "smoke", "rain", "petals", "lightning", "rays", "shockwave", "fire", "stars", "mist", "shake", "ship"]
-OBJECTS = ["clock", "train", "calendar", "compass"]
+OBJECTS = ["clock", "train", "calendar", "compass", "scroll", "quill", "table", "candle", "crown_box", "map_scroll", "inkwell"]
 BEHIND = {"rays", "stars", "fire", "ship"}
 
 
@@ -128,7 +128,7 @@ class World:
         if typ == "forest":
             self._forest(c, t, camx)
         elif typ == "palace":
-            self._city(c, t, camx)
+            self._colonial_hall(c, t, camx)
         elif typ == "city":
             self._modern_city(c, t, camx)
         elif typ == "temple":
@@ -144,18 +144,293 @@ class World:
         self._ground(c, t, camx)
         if "ship" in self.fx:
             self._ship(c, t, camx)
+        # Objects that must appear behind characters (e.g. the signing table)
+        self.draw_objects_back(c, t)
 
     def draw_objects(self, c, t):
+        """Draw the story composition for this scene (foreground props)."""
+        self._draw_composition(c, t, layer="front")
+
+    def draw_objects_back(self, c, t):
+        """Draw the story composition background layer (table legs, etc.)."""
+        self._draw_composition(c, t, layer="back")
+
+    def draw_objects_tabletop(self, c, t):
+        """Draw the table-top slab in front of the character."""
+        self._draw_composition(c, t, layer="tabletop")
+
+    # ------------------------------------------------------------------
+    # Unified composition system: one draw call per event type, all coords
+    # derived from GY so placement is always correct regardless of scale.
+    # The x/y/scale fields on individual objects are IGNORED — we position
+    # everything ourselves.
+    # ------------------------------------------------------------------
+
+    def _draw_composition(self, c, t, layer="front"):
+        """Detect the event type from the object list and draw that composition."""
+        types = {o["type"] for o in self.objects}
+        if not types:
+            return
+        # Signing / treaty scene
+        if "scroll" in types or "quill" in types or "table" in types:
+            self._comp_signing(c, t, layer)
+            return
+        # Coronation
+        if "crown_box" in types:
+            self._comp_coronation(c, t, layer)
+            return
+        # Navigation / voyage
+        if "map_scroll" in types or "compass" in types:
+            self._comp_navigation(c, t, layer)
+            return
+        # Clock / calendar — just draw them centred on the ground
         for obj in self.objects:
-            age = t - obj["start"]
-            if age < 0:
+            age = t - float(obj.get("start", 0))
+            if age < 0 or layer != "front":
+                continue
+            fn = getattr(self, "_object_" + obj["type"], None)
+            if fn is None:
                 continue
             enter = ease(age / 0.4)
+            # Place each legacy object at a sensible fixed position
+            positions = {
+                "clock":    (W * 0.72, GY - 180),
+                "calendar": (W * 0.72, GY - 160),
+                "compass":  (W * 0.65, GY - 140),
+                "train":    (W * 0.50, GY - 80),
+            }
+            px, py = positions.get(obj["type"], (W * 0.5, GY - 160))
             c.save()
-            c.translate(obj["x"] * W, obj["y"] * H + (1 - enter) * 44)
-            c.scale(obj["scale"] * enter, obj["scale"] * enter)
-            getattr(self, "_object_" + obj["type"])(c, age)
+            c.translate(px, py + (1 - enter) * 40)
+            c.scale(enter, enter)
+            fn(c, age)
             c.restore()
+
+    # -----------------------------------------------------------------
+    # SIGNING COMPOSITION
+    # All pixel coords relative to GY (ground line) so it scales with
+    # any camera zoom.
+    # Table top sits at GY - TABLE_H.  Character feet at GY.
+    # Props sit on the table surface.
+    # -----------------------------------------------------------------
+    TABLE_H   = 310    # px above GY where table top surface sits
+    TABLE_W   = 520    # half-width of table top
+    TABLE_LEG = 260    # leg height below the top
+
+    def _signing_table_top_y(self):
+        return GY - self.TABLE_H
+
+    def _comp_signing(self, c, t, layer):
+        ty  = self._signing_table_top_y()   # pixel y of table surface
+        cx  = W // 2                         # table horizontal centre
+
+        if layer == "back":
+            self._draw_signing_legs(c, cx, ty)
+        elif layer == "tabletop":
+            self._draw_signing_top(c, cx, ty)
+        elif layer == "front":
+            self._draw_signing_props(c, t, cx, ty)
+
+    def _draw_signing_legs(self, c, cx, ty):
+        """Table legs + apron — behind the character."""
+        wood = (118, 78, 38); dark = (78, 48, 22)
+        tw = self.TABLE_W; lh = self.TABLE_LEG
+        apron_top = ty + 42
+        apron_bot = ty + 80
+        # apron
+        outlined(c, poly([(cx - tw + 30, apron_top), (cx + tw - 30, apron_top),
+                          (cx + tw - 50, apron_bot), (cx - tw + 50, apron_bot)]), dark, 6)
+        # legs (four)
+        for lx in (cx - tw + 60, cx + tw - 60):
+            outlined(c, poly([(lx - 22, apron_bot), (lx + 22, apron_bot),
+                              (lx + 18, apron_bot + lh), (lx - 18, apron_bot + lh)]), dark, 7)
+            # foot
+            outlined(c, poly([(lx - 28, apron_bot + lh), (lx + 28, apron_bot + lh),
+                              (lx + 20, apron_bot + lh + 20), (lx - 20, apron_bot + lh + 20)]), dark, 5)
+        # centre stretcher
+        c.drawLine(cx - tw + 80, apron_bot + lh - 50,
+                   cx + tw - 80, apron_bot + lh - 50, strokep(dark, 14))
+
+    def _draw_signing_top(self, c, cx, ty):
+        """Table top slab — drawn in front of character so body is hidden below it."""
+        wood = (118, 78, 38); shine = (162, 108, 58)
+        tw = self.TABLE_W
+        outlined(c, poly([(cx - tw, ty - 36), (cx + tw, ty - 36),
+                          (cx + tw, ty + 42), (cx - tw, ty + 42)]), wood, 9)
+        # top-edge highlight
+        c.drawLine(cx - tw + 4, ty - 34, cx + tw - 4, ty - 34, strokep(shine, 6, 180))
+        # subtle wood grain
+        for i in range(5):
+            gx = cx - tw + 80 + i * (tw * 2 - 160) // 5
+            c.drawLine(gx, ty - 32, gx + 20, ty + 38, strokep(shine, 2, 60))
+
+    def _draw_signing_props(self, c, t, cx, ty):
+        """Scroll, quill, inkwell, candle — all anchored to the table surface."""
+        # Entrance animation: drop in from above
+        enter = ease(min(1.0, t / 0.6))
+        drop = (1 - enter) * 60
+
+        # --- SCROLL (centre-left, flat on table) ---
+        scroll_start = next((o["start"] for o in self.objects if o["type"] == "scroll"), 0.3)
+        scroll_age = t - scroll_start
+        if scroll_age > 0:
+            self._draw_scroll_flat(c, cx - 80, ty - 10 + drop * ease(1 - min(1, scroll_age)), scroll_age)
+
+        # --- QUILL (leaning on scroll, animated writing bob) ---
+        quill_start = next((o["start"] for o in self.objects if o["type"] == "quill"), 0.6)
+        quill_age = t - quill_start
+        if quill_age > 0:
+            self._draw_quill_prop(c, cx + 30, ty - 20 + drop * ease(1 - min(1, quill_age)), quill_age)
+
+        # --- INKWELL (left of scroll) ---
+        ink_start = next((o["start"] for o in self.objects if o["type"] == "inkwell"), 0.1)
+        ink_age = t - ink_start
+        if ink_age > 0:
+            self._draw_inkwell_prop(c, cx - 300, ty + 10 + drop * ease(1 - min(1, ink_age)), ink_age)
+
+        # --- CANDLE (right edge of table) ---
+        candle_start = next((o["start"] for o in self.objects if o["type"] == "candle"), 0.1)
+        candle_age = t - candle_start
+        if candle_age > 0:
+            self._draw_candle_prop(c, cx + 350, ty - 20 + drop * ease(1 - min(1, candle_age)), candle_age)
+
+    # --- individual prop drawers, all coords are ABSOLUTE pixels ---
+
+    def _draw_scroll_flat(self, c, x, y, t):
+        """Parchment scroll lying flat, unrolling left→right."""
+        parch = (242, 230, 192); edge = (160, 120, 68); roll = (148, 102, 52)
+        unroll = ease(min(1.0, t / 1.2))
+        hw = 20 + 160 * unroll   # half-width grows as it unrolls
+        # shadow
+        c.drawOval(skia.Rect.MakeLTRB(x - hw - 8, y + 20, x + hw + 8, y + 36), fillp((0, 0, 0), 40))
+        # end rollers
+        for rx in (x - hw, x + hw):
+            oval(c, rx, y, 18, 10, roll, 5)
+        # parchment body
+        outlined(c, poly([(x - hw, y - 28), (x + hw, y - 28),
+                          (x + hw, y + 20), (x - hw, y + 20)]), parch, 6)
+        # horizontal text lines
+        for iy in (y - 18, y - 6, y + 6):
+            lw = hw * 0.75 * unroll
+            c.drawLine(x - lw, iy, x + lw, iy, strokep(edge, 2, 80))
+        # wax seal
+        if unroll > 0.8:
+            sa = ease((unroll - 0.8) / 0.2)
+            c.drawCircle(x + 60, y, 20 * sa, fillp((176, 32, 32), 255 * sa))
+            c.drawCircle(x + 60, y, 20 * sa, strokep((226, 178, 70), 3 * sa))
+
+    def _draw_quill_prop(self, c, x, y, t):
+        """Feather quill at a natural writing angle, with bob animation."""
+        bob = 4 * math.sin(t * 4.2)
+        c.save()
+        c.translate(x, y + bob)
+        c.rotate(-50)   # lean: quill points up-right
+        # spine
+        c.drawLine(0, -110, 0, 44, strokep((28, 18, 8), 5))
+        # barbs
+        for i in range(10):
+            yb = -100 + i * 16
+            c.drawLine(0, yb, -20 - i * 2, yb + 10, strokep((245, 240, 215), 4, 220 - i * 15))
+            c.drawLine(0, yb,  18 + i * 2, yb + 10, strokep((250, 248, 230), 3, 220 - i * 15))
+        # nib
+        outlined(c, poly([(-7, 32), (7, 32), (1, 50), (0, 54), (-1, 50)]), (22, 18, 10), 3)
+        c.restore()
+
+    def _draw_inkwell_prop(self, c, x, y, t):
+        """Small glass inkwell sitting on the table."""
+        glass = (38, 44, 68); ink = (12, 10, 36)
+        # shadow
+        c.drawOval(skia.Rect.MakeLTRB(x - 36, y + 28, x + 36, y + 40), fillp((0, 0, 0), 40))
+        outlined(c, smooth([(x - 32, y - 28), (x + 32, y - 28),
+                             (x + 38, y),    (x + 38, y + 28),
+                             (x - 38, y + 28), (x - 38, y)]), glass, 7)
+        # ink surface
+        c.drawOval(skia.Rect.MakeLTRB(x - 26, y - 8, x + 26, y + 6), fillp(ink, 230))
+        # highlight
+        c.drawLine(x - 16, y - 20, x - 6, y - 15, strokep((160, 170, 220), 3, 160))
+
+    def _draw_candle_prop(self, c, x, y, t):
+        """Lit candle with animated flame, sitting on the table."""
+        wax = (248, 240, 215)
+        # shadow
+        c.drawOval(skia.Rect.MakeLTRB(x - 24, y + 100, x + 24, y + 116), fillp((0, 0, 0), 40))
+        # body
+        outlined(c, poly([(x - 18, y), (x + 18, y),
+                          (x + 20, y + 100), (x - 20, y + 100)]), wax, 7)
+        # wax drip
+        outlined(c, poly([(x - 14, y + 20), (x - 8, y + 20),
+                          (x - 6, y + 50), (x - 10, y + 50)]), wax, 3)
+        # wick
+        c.drawLine(x, y, x, y - 12, strokep((40, 28, 18), 4))
+        # flame
+        flicker = 1 + 0.18 * math.sin(t * 11.3) + 0.09 * math.sin(t * 7.1)
+        flame_tip = y - 12 - 56 * flicker
+        for col_, h2, w2, a in (((255, 100, 20), 56, 16, 220),
+                                 ((255, 190, 50), 40, 10, 255),
+                                 ((255, 240, 180), 22, 5, 255)):
+            c.drawOval(skia.Rect.MakeLTRB(x - w2 * flicker, flame_tip,
+                                           x + w2 * flicker, y - 8), fillp(col_, a))
+        # glow
+        c.drawCircle(x, y - 12 - 28 * flicker, 52 * flicker,
+                     rad_paint(x, y - 12 - 28 * flicker, 52 * flicker,
+                               [(255, 200, 80, 80), (255, 200, 80, 0)]))
+
+    # -----------------------------------------------------------------
+    # CORONATION COMPOSITION
+    # -----------------------------------------------------------------
+
+    def _comp_coronation(self, c, t, layer):
+        if layer != "front":
+            return
+        cx = W // 2; ty = GY - self.TABLE_H
+        enter = ease(min(1.0, t / 0.7))
+        # Crown box centre-stage on a cushion
+        self._object_crown_box(c, t)   # keep existing crown_box draw
+
+    # -----------------------------------------------------------------
+    # NAVIGATION COMPOSITION
+    # -----------------------------------------------------------------
+
+    def _comp_navigation(self, c, t, layer):
+        if layer != "front":
+            return
+        cx = W // 2; ty = GY - 260
+        enter = ease(min(1.0, t / 0.7))
+        drop = (1 - enter) * 50
+        # Map scroll flat, slightly left of centre
+        map_age = t - next((o["start"] for o in self.objects if o["type"] == "map_scroll"), 0.2)
+        if map_age > 0:
+            self._draw_map_scroll(c, cx - 60, ty + drop, map_age)
+        # Compass to the right
+        comp_age = t - next((o["start"] for o in self.objects if o["type"] == "compass"), 0.5)
+        if comp_age > 0:
+            comp_enter = ease(min(1.0, comp_age / 0.4))
+            c.save()
+            c.translate(cx + 280, ty + drop + 30)
+            c.scale(comp_enter, comp_enter)
+            self._object_compass(c, comp_age)
+            c.restore()
+
+    def _draw_map_scroll(self, c, x, y, t):
+        """Unrolling map scroll at absolute position."""
+        parch = (236, 222, 182); ink = (60, 44, 28)
+        unroll = ease(min(1.0, t / 1.4))
+        hw = 20 + 190 * unroll
+        for rx in (x - hw, x + hw):
+            oval(c, rx, y, 18, 10, (140, 100, 52), 6)
+        if unroll > 0.01:
+            outlined(c, poly([(x - hw, y - 32), (x + hw, y - 32),
+                              (x + hw, y + 32), (x - hw, y + 32)]), parch, 6)
+            if unroll > 0.4:
+                ma = int(255 * ease((unroll - 0.4) / 0.6))
+                coast = skia.Path()
+                coast.moveTo(x - hw * 0.7, y - 16)
+                coast.cubicTo(x - hw * 0.2, y - 26, x + hw * 0.1, y - 10, x + hw * 0.5, y - 20)
+                coast.cubicTo(x + hw * 0.7, y - 4, x + hw * 0.5, y + 16, x + hw * 0.2, y + 22)
+                coast.cubicTo(x - hw * 0.2, y + 26, x - hw * 0.6, y + 16, x - hw * 0.6, y)
+                coast.close()
+                c.drawPath(coast, fillp((160, 190, 140), ma // 2))
+                c.drawPath(coast, strokep(ink, 3, ma))
 
     def _object_clock(self, c, t):
         oval(c, 0, 0, 154, 154, (42, 52, 72), 10, (18, 22, 38))
@@ -231,6 +506,186 @@ class World:
                  (191, 57, 54), 4)
         c.drawCircle(0, 0, 10, fillp((54, 68, 81)))
 
+    def _object_table(self, c, t):
+        """Full table (legs + top) — only used when not in a character scene."""
+        self._object_table_legs(c, t)
+        self._object_table_top(c, t)
+
+    def _object_table_legs(self, c, t):
+        """Table legs and apron — drawn BEHIND the character."""
+        dark  = (78, 48, 22)
+        wood  = (118, 78, 38)
+        for lx, lean in ((-210, -8), (210, 8)):
+            outlined(c, poly([(lx - 20, 40), (lx + 20, 40),
+                              (lx + lean + 16, 320), (lx + lean - 16, 320)]), dark, 6)
+            c.drawLine(lx + lean - 16, 300, lx + lean + 16, 300, strokep(wood, 5))
+        # centre stretcher
+        c.drawLine(-190, 240, 190, 240, strokep(dark, 10))
+        # apron
+        outlined(c, poly([(-240, 40), (240, 40), (220, 80), (-220, 80)]), dark, 5)
+
+    def _object_table_top(self, c, t):
+        """Table top slab only — drawn IN FRONT of the character."""
+        wood  = (118, 78, 38)
+        shine = (162, 108, 58)
+        outlined(c, poly([(-270, -36), (270, -36), (270, 40), (-270, 40)]), wood, 8)
+        c.drawLine(-268, -34, 268, -34, strokep(shine, 5, 180))
+
+    def _object_scroll(self, c, t):
+        """Parchment scroll lying FLAT on the table, unrolling left→right."""
+        parch = (242, 230, 192)
+        edge  = (160, 120, 68)
+        roll  = (148, 102, 52)
+        shadow = (0, 0, 0)
+        unroll = ease(min(1.0, t / 1.2))
+        half_w = 12 + 160 * unroll   # grows from tightly rolled to open
+        # drop shadow
+        c.drawOval(skia.Rect.MakeLTRB(-half_w - 10, 14, half_w + 10, 32), fillp(shadow, 50))
+        # left and right rollers (horizontal cylinders — appear as short ellipses)
+        for rx in (-half_w, half_w):
+            oval(c, rx, 0, 20, 10, roll, 5)
+        # parchment body (flat rectangle)
+        if unroll > 0.01:
+            outlined(c, poly([(-half_w, -22), (half_w, -22),
+                              (half_w,  22), (-half_w,  22)]), parch, 5)
+            # top-edge curl shading
+            c.drawLine(-half_w + 8, -20, half_w - 8, -20, strokep(edge, 2, 100))
+            # ruled lines (appear as the scroll opens)
+            n_lines = max(0, int(unroll * 6))
+            for i in range(n_lines):
+                lx = -half_w + 24 + i * max(1, (2 * half_w - 48) // max(1, n_lines - 1)) if n_lines > 1 else 0
+                c.drawLine(lx, -16, lx, 16, strokep(edge, 1.5, 90))
+            # horizontal text lines
+            for iy in (-8, 0, 8):
+                c.drawLine(-half_w + 20, iy, half_w - 20, iy, strokep(edge, 1.5, 70))
+        # wax seal centre (appears last)
+        if unroll > 0.85:
+            seal_a = ease((unroll - 0.85) / 0.15)
+            c.drawCircle(0, 2, 18 * seal_a, fillp((176, 32, 32), 255 * seal_a))
+            c.drawCircle(0, 2, 18 * seal_a, strokep((226, 178, 70), 3 * seal_a))
+
+    def _object_quill(self, c, t):
+        """Feather quill resting at an angle — bobbing slightly as if writing."""
+        # Quill leans at ~35° from horizontal (pointing up-right)
+        c.save()
+        c.rotate(-35)      # rotate so the quill lies diagonally
+        # feather spine
+        c.drawLine(0, -130, 0, 50, strokep((28, 18, 8), 4))
+        # barbs — each side fans out from spine
+        for i in range(12):
+            y = -120 + i * 14
+            c.drawLine(0, y, -22 - i, y + 8, strokep((245, 240, 215), 3, 220 - i * 10))
+            c.drawLine(0, y,  20 + i, y + 8, strokep((250, 248, 230), 2.5, 220 - i * 10))
+        # nib at bottom
+        outlined(c, poly([(-6, 36), (6, 36), (1, 56), (0, 60), (-1, 56)]), (22, 18, 10), 3)
+        # animated ink drip
+        drip = (t * 2.1) % 1.0
+        if drip < 0.35:
+            da = int(255 * (1 - drip / 0.35))
+            c.drawLine(0, 60, 6 * drip * 3, 60 + 20 * drip * 3, strokep((10, 8, 30), 3, da))
+        # bob: subtle rotation around the nib end
+        c.restore()
+        bob_ang = 3 * math.sin(t * 4.2)
+        c.save()
+        c.rotate(bob_ang)
+        c.restore()
+
+    def _object_candle(self, c, t):
+        """A lit candle with animated flame."""
+        wax = (248, 240, 215)
+        # body
+        outlined(c, poly([(-18, -120), (18, -120), (22, 100), (-22, 100)]), wax, 6)
+        # wax drips
+        for dx, dy in ((-14, -60), (12, -20), (-8, 40)):
+            outlined(c, poly([(dx - 6, dy), (dx + 6, dy), (dx + 3, dy + 32), (dx - 3, dy + 32)]), wax, 3)
+        # wick
+        c.drawLine(0, -120, 0, -130, strokep((40, 28, 18), 4))
+        # flame
+        flicker = 1 + 0.18 * math.sin(t * 11.3) + 0.09 * math.sin(t * 7.1)
+        for col_, h, w, a in (((255, 100, 20), 60, 16, 230),
+                               ((255, 190, 50), 42, 10, 255),
+                               ((255, 240, 180), 24, 5, 255)):
+            c.drawOval(skia.Rect.MakeLTRB(-w * flicker, -130 - h * flicker,
+                                           w * flicker, -130 + 10), fillp(col_, a))
+        # glow
+        c.drawCircle(0, -142, 55 * flicker,
+                     rad_paint(0, -142, 55 * flicker,
+                               [(255, 200, 80, 90), (255, 200, 80, 0)]))
+
+    def _object_inkwell(self, c, t):
+        """A small glass inkwell."""
+        glass = (38, 44, 68)
+        ink   = (12, 10, 36)
+        outlined(c, smooth([(-36, -32), (36, -32), (44, 0), (44, 44),
+                             (-44, 44), (-44, 0)]), glass, 6)
+        # ink surface
+        c.drawOval(skia.Rect.MakeLTRB(-30, -6, 30, 10), fillp(ink, 230))
+        # highlight
+        c.drawLine(-18, -22, -8, -18, strokep((160, 170, 220), 3, 160))
+
+    def _object_crown_box(self, c, t):
+        """A decorative wooden box with a crown inside — for coronation scenes."""
+        wood = (110, 70, 36)
+        gold = (226, 178, 70)
+        open_a = ease(min(1.0, t / 0.9))
+        # lid (swings open)
+        lid_ang = -open_a * 110
+        c.save()
+        c.translate(-90, -30)
+        c.rotate(lid_ang)
+        outlined(c, poly([(0, 0), (180, 0), (180, -28), (0, -28)]), wood, 6)
+        c.restore()
+        # box body
+        outlined(c, poly([(-90, -30), (90, -30), (90, 60), (-90, 60)]), wood, 6)
+        for x in (-60, 0, 60):
+            c.drawRect(skia.Rect.MakeLTRB(x - 4, -28, x + 4, 58), fillp(shade(wood, 0.7), 100))
+        # crown inside (appears as lid opens)
+        if open_a > 0.3:
+            ca = ease((open_a - 0.3) / 0.7)
+            c.save()
+            c.translate(0, 20 - 18 * ca)
+            c.scale(ca * 0.7, ca * 0.7)
+            # simplified crown: band + 5 points
+            outlined(c, poly([(-64, 20), (64, 20), (64, -14), (-64, -14)]), gold, 5)
+            for px in (-52, -26, 0, 26, 52):
+                h = 36 if px == 0 else 26
+                c.drawPath(poly([(px - 10, -14), (px, -14 - h), (px + 10, -14)]), fillp(gold))
+            c.restore()
+
+    def _object_map_scroll(self, c, t):
+        """An unrolling map scroll with coastlines sketched on it."""
+        parch = (236, 222, 182)
+        ink   = (60, 44, 28)
+        unroll = ease(min(1.0, t / 1.4))
+        hw = 14 + 200 * unroll
+        # rollers
+        for ry in (-110, 110):
+            oval(c, 0, ry, hw + 20, 20, (140, 100, 52), 6)
+        if unroll > 0.01:
+            outlined(c, poly([(-hw, -110), (hw, -110), (hw, 110), (-hw, 110)]), parch, 5)
+            # simplified landmass sketch
+            if unroll > 0.4:
+                map_a = int(255 * ease((unroll - 0.4) / 0.6))
+                coast = skia.Path()
+                coast.moveTo(-hw * 0.7, -60)
+                coast.cubicTo(-hw * 0.3, -80, hw * 0.1, -50, hw * 0.5, -70)
+                coast.cubicTo(hw * 0.7, -40, hw * 0.6, 20, hw * 0.4, 50)
+                coast.cubicTo(hw * 0.1, 70, -hw * 0.3, 60, -hw * 0.6, 30)
+                coast.close()
+                c.drawPath(coast, fillp((160, 190, 140), map_a // 2))
+                c.drawPath(coast, strokep(ink, 3, map_a))
+            # compass rose (small, bottom-right)
+            if unroll > 0.75:
+                cr_a = ease((unroll - 0.75) / 0.25)
+                cx2, cy2 = hw * 0.65, 70
+                for i in range(4):
+                    a2 = i * math.pi / 2 - math.pi / 4
+                    c.drawPath(poly([(cx2, cy2),
+                                     (cx2 + math.cos(a2 - 0.3) * 24, cy2 + math.sin(a2 - 0.3) * 24),
+                                     (cx2 + math.cos(a2) * 36, cy2 + math.sin(a2) * 36),
+                                     (cx2 + math.cos(a2 + 0.3) * 24, cy2 + math.sin(a2 + 0.3) * 24)]),
+                                fillp(ink, int(180 * cr_a)))
+
     def _ship(self, c, t, camx):
         c.save()
         c.translate(800 + camx * 0.7, GY - 150 + 7 * math.sin(t * 1.3))
@@ -290,6 +745,56 @@ class World:
                 c.drawRect(skia.Rect.MakeLTRB(X - 14 * s, base - hh * 0.55 * s, X + 14 * s, base), fillp(shade(col_, 0.7)))
                 for dx, dy, r in ((0, -hh * 0.62, 120), (-80, -hh * 0.5, 90), (80, -hh * 0.5, 90), (0, -hh * 0.82, 90)):
                     c.drawCircle(X + dx * s + sway, base + dy * s, r * s, fillp(col_))
+
+    def _colonial_hall(self, c, t, camx):
+        """Interior of a colonial-era hall — arched windows, panelled walls, timber floor."""
+        base = GY - 20
+        wall  = (210, 195, 162)   # warm cream plaster
+        panel = (178, 158, 118)   # darker wainscot panels
+        wood  = (118, 78, 38)     # floor boards
+        mould = (196, 175, 135)   # moulding highlight
+        dark  = (140, 115, 80)    # shadow
+
+        # Back wall
+        c.drawRect(skia.Rect.MakeLTRB(-200, 300, W + 200, base), fillp(wall))
+
+        # Wainscot (lower wall panelling) up to ~y=1150
+        wainscot_top = 1150
+        c.drawRect(skia.Rect.MakeLTRB(-200, wainscot_top, W + 200, base), fillp(panel))
+        c.drawLine(-200, wainscot_top, W + 200, wainscot_top, strokep(mould, 8, 220))
+
+        # Wall panels (rectangular recessed frames) on the wainscot
+        for px in (160, 500, 840):
+            X = px + camx * 0.25
+            c.drawRect(skia.Rect.MakeLTRB(X - 90, wainscot_top + 20, X + 90, base - 30), fillp(dark, 40))
+            c.drawRect(skia.Rect.MakeLTRB(X - 90, wainscot_top + 20, X + 90, base - 30), strokep(mould, 4, 160))
+
+        # Arched windows on the upper wall (3 windows)
+        win_light = (220, 240, 255)
+        for wx in (160, 540, 920):
+            X = wx + camx * 0.25
+            # window frame
+            c.drawRect(skia.Rect.MakeLTRB(X - 88, 350, X + 88, 1080), fillp(win_light, 200))
+            c.drawRect(skia.Rect.MakeLTRB(X - 88, 350, X + 88, 1080), strokep(dark, 8))
+            # arch top
+            c.drawOval(skia.Rect.MakeLTRB(X - 88, 270, X + 88, 450), fillp(win_light, 200))
+            c.drawOval(skia.Rect.MakeLTRB(X - 88, 270, X + 88, 450), strokep(dark, 8))
+            # window light glow
+            c.drawRect(skia.Rect.MakeLTRB(X - 88, 350, X + 88, 1080),
+                       lin_paint(X, 350, X, 1080, [(255, 248, 220, 120), (220, 235, 255, 40)]))
+            # window mullion cross
+            c.drawLine(X, 360, X, 1070, strokep(dark, 4, 180))
+            c.drawLine(X - 86, 715, X + 86, 715, strokep(dark, 4, 180))
+
+        # Cornice at the top of the wall
+        c.drawRect(skia.Rect.MakeLTRB(-200, 285, W + 200, 320), fillp(mould))
+        c.drawLine(-200, 320, W + 200, 320, strokep(dark, 3, 180))
+
+        # Timber floor boards
+        for fy in range(base, base + 320, 28):
+            c.drawLine(-200, fy, W + 200, fy, strokep(shade(wood, 0.75), 4, 160))
+        c.drawRect(skia.Rect.MakeLTRB(-200, base, W + 200, base + 320), fillp(wood, 180))
+        c.drawRect(skia.Rect.MakeLTRB(-200, base, W + 200, base + 6), fillp(shade(wood, 1.2), 200))
 
     def _city(self, c, t, camx):
         base = GY - 20
@@ -397,11 +902,22 @@ class World:
             for i in range(-1, 8):
                 x = i * 190 + camx * 0.2
                 c.drawRect(skia.Rect.MakeLTRB(x, GY + 290, x + 88, GY + 306), fillp((232, 219, 175), 180))
+        elif typ in ("palace", "temple"):
+            # Indoor floor already drawn by _colonial_hall / _temple — just fill below GY
+            wood = (118, 78, 38)
+            c.drawRect(skia.Rect.MakeLTRB(-200, GY - 10, W + 200, H + 200),
+                       lin_paint(0, GY, 0, H, [shade(wood, 0.9), shade(wood, 0.6)]))
+            # floor board lines
+            for fy in range(GY, GY + 300, 32):
+                c.drawLine(-200, fy, W + 200, fy, strokep(shade(wood, 0.7), 4, 120))
         else:
             c.drawRect(skia.Rect.MakeLTRB(-200, GY - 40, W + 200, H + 200),
                        lin_paint(0, GY - 40, 0, H, [p["ground"], shade(p["ground"], 0.6)]))
             c.drawRect(skia.Rect.MakeLTRB(-200, GY - 44, W + 200, GY - 32), fillp(mix(p["ground"], (255, 255, 255), 0.2), 160))
-        if typ == "city":
+        if typ in ("city", "palace", "temple"):
+            return
+        # ground texture — skip grass for indoor scenes
+        if typ in ("palace", "temple"):
             return
         # ground texture
         for x, s in self.grass:
@@ -438,6 +954,10 @@ class World:
             c.drawRect(skia.Rect.MakeLTRB(-200, -200, W + 200, H + 200), fillp((0, 0, 15), 60))
         elif self.mood == "divine":
             c.drawRect(skia.Rect.MakeLTRB(-200, -200, W + 200, H + 200), rad_paint(W / 2, H * 0.45, 1100, [(255, 235, 170, 0), (255, 235, 170, 0), (255, 225, 150, 70)], [0, 0.55, 1]))
+        # Foreground objects (scroll, quill, candle, inkwell — in front of characters)
+        # Table top drawn first so props sit on top of it, and character body peeks above it
+        self.draw_objects_tabletop(c, t)
+        self.draw_objects(c, t)
 
     # ---------------------------------------------------------------- effects
     def _fx_embers(self, c, t, camx):

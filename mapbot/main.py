@@ -78,7 +78,9 @@ def main():
     hero = str(work / "hero.jpg")
     stage.still(hero_i, hero_t, hero)
     thumb = str(work / "thumb.jpg")
-    thumbnail.make(hero, sb["thumb_text"], thumb, subtitle=_hero_subtitle(scenes[hero_i]))
+    thumbnail.make(hero, sb["thumb_text"], thumb,
+                   subtitle=_hero_subtitle(scenes[hero_i]),
+                   title=sb.get("title", ""))
     print(f"[thumb]   scene {hero_i + 1} ({scenes[hero_i].get('kind')}) -> {thumb}")
 
     if srcs:
