@@ -74,7 +74,12 @@ def _save(s):
 def pick_topic():
     """Returns (title, wikipedia_search_query)"""
     if os.environ.get("TOPIC"):
-        return os.environ["TOPIC"], os.environ["TOPIC"]
+        title = os.environ["TOPIC"]
+        query = os.environ.get("TOPIC_QUERY")
+        if not query:
+            pairs = {t: q for t, q in TOPICS}
+            query = pairs.get(title, title)
+        return title, query
     used = _load().get("used", [])
     pool = [t for t in TOPICS if t[0] not in used]
     if pool:

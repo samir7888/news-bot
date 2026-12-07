@@ -26,9 +26,12 @@ class StoryObjectTests(unittest.TestCase):
         storyboard._geo = self.previous_geo
 
     def _storyboard(self, actors=None):
+        narration = "In 1867 Russia signed a treaty to sell Alaska to the United States for 7.2 million dollars."
         scenes = [{
             "kind": "globe" if i == 0 else ("story" if i == 1 else "map"),
-            "narration": "Russia spans a huge territory, so ordinary schedules and daily routines differ across distant regions.",
+            "visual_intent": "zoom_in" if i == 0 else ("story" if i == 1 else "map_story"),
+            "narration": narration,
+            "story_event": "1867 Alaska treaty signing" if i == 1 else "",
             "highlight": [{"country": "Russia"}] if i == 0 else [],
             "actors": actors if i == 1 else [],
             "objects": [
@@ -37,7 +40,7 @@ class StoryObjectTests(unittest.TestCase):
             ] if i == 1 else [],
         } for i in range(9)]
         return {
-            "title": "Russia's Many Time Zones",
+            "title": "The Sale of Alaska",
             "characters": {"analyst": {"gender": "female"}},
             "scenes": scenes,
         }
@@ -50,9 +53,11 @@ class StoryObjectTests(unittest.TestCase):
             "type": "clock", "x": 0.9, "y": 0.15, "scale": 1.0, "start": 6.0,
         }])
 
-    def test_story_without_a_valid_actor_fails_instead_of_becoming_a_map(self):
-        with self.assertRaisesRegex(ValueError, "story needs at least one valid actor"):
-            storyboard._validate(self._storyboard([]))
+    def test_story_without_a_valid_actor_falls_back_to_a_map(self):
+        result = storyboard._validate(self._storyboard([]))
+
+        self.assertEqual(result["scenes"][1]["kind"], "map")
+        self.assertNotIn("actors", result["scenes"][1])
 
     def test_all_supported_objects_render_on_a_story_canvas(self):
         objects = [

@@ -1,8 +1,13 @@
-"""Script agent: Gemini writes narration + map direction (views, highlights, labels, arrows, distances,
-true-scale overlays, stat cards, character scenes), grounded in Wikipedia notes."""
+"""Script agent: Gemini writes narration + a visual intent for every scene.
+
+Every narration line declares what kind of visual explains it.  The validator
+then (a) checks the intent fits the sentence, (b) grounds charts in World Bank
+data or the research notes, (c) enforces the puppet-character rules, and
+(d) guarantees camera variety.  Everything is grounded in Wikipedia notes.
+"""
 import math
 import re
-from . import llm
+from . import llm, worldbank as wb
 from .geo.data import Geo
 from .geo import places
 from .anim.characters import normalize
@@ -15,14 +20,39 @@ TRANS = ["fade", "fadeblack", "fadewhite", "wipeleft", "wiperight", "slideleft",
          "slidedown", "circleopen", "dissolve"]
 STYLES = ["modern", "dark", "parchment"]
 LABEL_STYLES = ["pill", "tag", "small", "title", "number"]
-CAMERA_MOVES = ["hold", "drift", "push_in", "pull_out", "travel_west", "travel_east", "travel_north", "travel_south"]
+CAMERA_MOVES = ["drift", "push_in", "pull_out", "travel_west", "travel_east", "travel_north", "travel_south"]
+CHART_TYPES = ["bar", "line", "donut", "counter", "ranking"]
+INTENTS = ["map_story", "chart", "timeline", "merge_split", "flag_compare", "size_compare", "zoom_in", "story"]
+MAX_STORY_SCENES = 2
+
+# Lazily created, shared geometry engine. Tests replace this with a stub.
 _geo = None
+
+MERGE_RE = re.compile(r"\b(merg\w*|join\w*|unif\w*|federat\w*|independen\w*|separat\w*|split\w*|broke away|became part|handed over|expelled|withdr\w*)\b", re.I)
+RANK_RE = re.compile(r"\b(top|rank\w*|highest|lowest|least|most|richest|poorest|best|worst|number one|#1)\b", re.I)
+ECON_RE = re.compile(r"\b(gdp|grew|growth|econom\w*|income|trade|export\w*|import\w*|population|per capita|wealth\w*|corrupt\w*|open|competitive|business|manufactur\w*|industr\w*)\b", re.I)
+SHARE_RE = re.compile(r"\b(share|percent|per cent|proportion|third|quarter|half|majority|%)\b", re.I)
+TIME_RE = re.compile(r"\b(gdp|population|trade|exports?|imports?|income|growth|doubled|tripled|since|from 19|by 20|over time)\b", re.I)
+SIZE_RE = re.compile(r"\b(size|small|large|big|tiny|compared|comparison|as big as|fits|times the)\b", re.I)
+FLAG_RE = re.compile(r"\b(flag|organi[sz]ation|headquarters|company|holdings|sovereign fund|apec|asean|united nations|opec|temasek)\b", re.I)
+STORY_EVENT_RE = re.compile(r"\b(sign\w*|treaty|battle|war|invad\w*|surrend\w*|sail\w*|voyage|landed|found\w*|speech|declar\w*|defeat\w*|attack\w*|revolt|uprising|coronation|assassinat\w*|negotiat\w*|crowned|elected)\b", re.I)
+TIMELINE_RE = re.compile(r"\b(1[5-9]\d\d|20\d\d|centur\w*|timeline|history|sequence)\b", re.I)
+STORY_BANNED = re.compile(r"\b(percent|%|gdp|rank\w*|richest|poorest|least|most|econom\w*|income|holdings?|portfolio|shares?|company|organi[sz]ation|headquarters|industr\w*|manufactur\w*|corrupt\w*|openness|competitiv\w*)\b", re.I)
+PLACE_WORDS = ("Singapore", "Malaysia", "Indonesia", "China", "India", "Britain", "Japan", "United States",
+               "Netherlands", "Portugal", "Thailand", "Vietnam", "Philippines", "Brunei", "Korea", "Taiwan")
+
+STORY_BG = [
+    (re.compile(r"treaty|sign\w*|negotiat\w*|speech|coronation|elected|declar\w*", re.I), "palace"),
+    (re.compile(r"battle|war|invad\w*|surrend\w*|defeat\w*|attack\w*|revolt|uprising|assassinat\w*|crowned", re.I), "battlefield"),
+    (re.compile(r"sail\w*|voyage|ship|landed|port|harbour|harbor|sea", re.I), "ocean"),
+    (re.compile(r"found\w*|built|construct\w*|opened|elected", re.I), "city"),
+]
 
 PROMPT = """You are the writer-director of a YouTube Shorts channel that explains geography and history with animated maps. A rendering engine draws everything from your JSON using ONLY the options below.
 
 TOPIC: {topic}
 
-RESEARCH NOTES (your ONLY source of facts; every number, date and claim must come from these notes; if the notes do not say it, leave it out):
+RESEARCH NOTES (your ONLY source of facts; every number, date and claim must come from these notes unless a chart explicitly requests the World Bank; if the notes do not say it, leave it out):
 {notes}
 
 Create a 60-75 second Short of 11 to 14 scenes.
@@ -32,40 +62,64 @@ NARRATION (English): 160-200 words in total, 10-18 words per scene, fast and con
 - Build curiosity step by step, include a twist in the last third, finish by answering the hook, and end with a very short line (max 8 words) inviting viewers to follow for more maps.
 - Stay neutral on territorial disputes and politics; describe, do not take sides. No insults or stereotypes. Avoid certainty beyond the notes ("historians estimate", "according to...").
 
-DIRECT THE MOTION FROM THE SCRIPT:
-- Give every scene one clear visual action that illustrates the line being spoken; make the animation reveal, trace, compare, or focus on that idea rather than decorate the map.
-- Build a visual argument: establish the place, move to the evidence, animate the evidence as it is named, then pull back or resolve the hook. Vary scale and motion; do not repeat the same zoom in every scene.
-- On map scenes, choose a "camera_move" that fits the line. Use "hold" for measurements or dense labels, "push_in" to inspect a named place, "pull_out" for context, and travel_west/east/north/south to follow geography. When the destination is a specific place, use "view_end" to define it. The renderer eases these moves through the scene.
-- Stagger map overlays to the narration clause that introduces them. Estimate speech at 2.7 words/second; leave at least 0.8 seconds for each important reveal to read. Do not reveal an item after the line has finished.
-- Use a transition only when it supports the change in subject or scale. Prefer a dissolve for continuity; do not cycle through transitions just for variety.
-- When the research supports people, decisions, daily life, or consequences, include 2-4 story scenes; map-only coverage misses those beats. Never invent named people or events.
-- Give each story scene a concrete action and use 1-2 matching animated objects when the narration names a tangible item. Choose only objects supported by the line: clock for time, train for travel, calendar for a dated change, compass for direction/longitude. Do not add decorative or unrelated objects.
-- Use a map scene for geographic evidence and story scenes for human-scale consequences; keep both in the same visual argument.
-- Match the setting and character design to the script's era: use a city background and modern clothing for contemporary scenes; reserve historical costumes and palace backgrounds for facts that support them.
+VISUAL INTENT (REQUIRED on every scene; one of: %INTENTS%):
+- "map_story": a place-based beat. Use a map, a camera move and a few labels/arrows.
+- "chart": rankings, top/lowest/highest, GDP, growth, population, trade over time, shares/proportions. Give a real chart (see below).
+- "timeline": a history sequence with dated events. Give 4-7 year ticks.
+- "merge_split": countries merging, joining, splitting, becoming independent or leaving. Colour the regions, animate borders/flags, add the year badge.
+- "flag_compare": a named country or organisation that should be introduced with a flag chip and a zoom to its location. Use for "X is a country/organisation", headquarters, membership.
+- "size_compare": "X is small/large compared to Y". Place the country's true-scale shape over a well-known city or country.
+- "zoom_in": push the camera from world -> region -> country -> city to inspect one named place.
+- "story": a concrete person or event only (treaty signing, battle, voyage, founding, surrender). Never for statistics, rankings, ideologies, economies or organisations.
+- Keep at least four different intents across the video. Every narration line must have the intent that actually explains it.
+
+RULE A - PUPPET CHARACTERS (strict):
+- Puppets may appear in at most 2 scenes in the whole video (MAX_STORY_SCENES = %MAXSTORY%).
+- Only for a concrete person or event: a treaty signing, a battle, a voyage, a founding, a surrender, a speech. Never for statistics, rankings, corruption, economies, organisations, holdings, GDP, shares or "how rich" explanations.
+- The background must match the event: treaty/palace, battle/battlefield, voyage/ocean or harbour, founding/period city. Never put a puppet on a generic modern street for a historical or statistical line.
+- Add "story_event" (short concrete phrase, e.g. "1965 independence ceremony") and "story_people" (names from the notes, may be empty). If you cannot name a concrete event from the notes, do not use a story scene.
 
 SCENE KINDS
-1. "globe": a spinning 3D globe. Use for scene 1 only. Fields: "globe": {"from_lon": start longitude, "lon": end longitude, "lat": latitude to face}, "highlight": [{"country","color"}], "title": big on-screen question (max 6 words).
-2. "map": a flat animated map. Most scenes. Add "camera_move": one of %CAMERA_MOVES%; use "view_end" when the camera needs a specific geographic destination.
-3. "story": a short scene with animated cartoon characters on a painted background. Use for human actions, decisions, and consequences supported by the notes, not generic battles. Fields: "bg": {"type": one of %TYPES%, "time": dawn|day|dusk|night, "mood": one of %MOODS%}, "actors": 1-3 of {"id": name from characters, "x": 0-1, "facing": left|right, "action": one of %ACTIONS%, "emotion": one of %EMOTIONS%, "x_end": optional}, "objects": up to 2 of {"type": one of %OBJECTS%, "x": 0.1-0.9, "y": 0.15-0.75, "scale": 0.35-1, "start": seconds after scene begins}, "effects": up to 3 of %EFFECTS%, "camera": one of %CAMERAS%, "focus": [x,y], "shake": bool.
+1. "globe": spinning 3D globe, scene 1 only. Fields: "globe": {"from_lon","lon","lat"}, "highlight": [{"country","color"}], "title": hook (max 6 words), "visual_intent": "zoom_in".
+2. "map": flat animated map. Most beats. Add "camera_move": one of %CAMERA_MOVES%; never "hold"; use "view_end" for a destination.
+3. "story": 1-2 puppet actors on a painted event background. Fields: "bg": {"type": one of %TYPES%, "time": dawn|day|dusk|night, "mood": one of %MOODS%}, "actors": 1-2 of {"id","x","facing","action","emotion"}, "objects": up to 2 of {"type": one of %OBJECTS%}, "effects", "camera", "focus", "shake", "story_event", "story_people".
+4. "chart": a full-screen verified chart. Fields: "chart": {"type": one of %CHART_TYPES%, "title": max 7 words, "unit": "US$"|"%"|"people"|"years", "data": [{"label","value","flag","color"}], "start": seconds, "source": "World Bank, YEAR"|"Research notes, YEAR", "indicator": optional World Bank code/name, "iso": optional ISO3, "year_from": optional, "year_to": optional}.
+   - If you set "indicator" and "iso", the renderer fetches the REAL World Bank series and replaces the values. Set every value to 0 - do NOT invent numbers.
+   - For a ranking of countries, set "indicator" and give each data item a "flag" ISO3 code; values are replaced with real latest values.
+   - Without World Bank, every value must appear in the research notes. Never estimate or invent a number.
+   - Use "line" for change over time, "bar" for a few categories, "ranking" for top/lowest, "donut" only when the notes give shares that sum to about 100, "counter" for one headline number.
+   - Add a short source line with a year. If you cannot ground the numbers, use a map instead.
+5. "timeline": "timeline": {"title","events": [{"year","label"}], "source"}. 4-7 events, all years from the notes; the strip fills as time advances.
+6. "merge_split": "merge_split": {"regions": [country, country], "mode": "merge"|"split", "year", "label"}. Use for mergers, independence, joining/leaving.
+7. "flag_compare": "flag_compare": {"title","items": [{"label","flag": ISO3, "value": optional}], "layout": "row"|"vs"}.
+8. "size_compare": "size_compare": {"country": name, "at": country or city, "rotate": degrees, "label"}. Add the true-scale shape over a well-known place.
 
 MAP SCENE FIELDS (all optional except view; every element has "start" = seconds after the scene begins, 0-5, stagger them along the narration):
 - "style": modern (default) | dark (modern politics/conflict) | parchment (anything before 1800; add "year").
-- "view": ONE of {"fit": [country names], "margin": 1.3-2.0} or {"fit_points": [place, place], "margin": 1.5} or {"center": place, "span": degrees of latitude visible: world 140, continent 50-70, region 20-40, country 10-25}. Optional "view_end" (same format) moves toward a specific destination during the scene. Vary views and use camera moves.
-- "highlight": [{"country": name, "color": hex, "start": s, "reveal": "fade"|"wipe_ns"}]. Use colours like #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow. Colour modern countries to show who controlled/owns an area (e.g. a colonial empire's former lands).
-- "labels": [{"text": short, "at": place, "style": pill|tag|small|title|number, "flag": optional country name for a flag icon, "start": s}]
-- "arrows": [{"from": place, "to": place, "color": hex, "start": s, "curve": -0.3..0.3}] for movements, expansions, pressure, invasions.
-- "measure": [{"from": place, "to": place, "start": s}]: the engine draws a double arrow and computes the EXACT distance in miles and km (do not write numbers yourself).
-- "compare": {"country": name, "at": place at the centre, "rotate": degrees clockwise (90 lays a north-south country west-east), "start": s}: shows the country's true-size shape laid over another region. Use it for size comparisons, together with a "measure" between two places the shape touches and a view that fits them.
+- "view": ONE of {"fit": [country names], "margin": 1.3-2.0} | {"fit_points": [place, place], "margin": 1.5} | {"center": place, "span": degrees of latitude visible: world 140, continent 80-120, region 25-60, country 8-22, city 1-4}. Optional "view_end" moves toward a destination.
+- "highlight": [{"country","color","start","reveal":"fade"|"wipe_ns"}]. Colours #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow.
+- "labels": [{"text": max 5 words, "at": place, "style": pill|tag|small|title|number, "flag": optional country name, "start": s}] (max 6). Text is auto-fitted and never clipped; keep it short.
+- "arrows": [{"from","to","color","start","curve","value": optional trade volume}] (max 5). Width grows with "value".
+- "measure": [{"from","to","start"}] - engine computes the exact distance.
+- "compare": {"country","at","rotate","start"} for true-scale shapes.
 - "features": any of andes, himalayas, alps, rockies, urals, caucasus, atlas, nile, amazon, ganges, indus, danube, mississippi, yangtze, silk road.
-- "routes": [{"points": [place, place, ...], "color": hex, "start": s}] animated dashed route with a moving marker (voyages, trade routes, marches).
-- "pulses": [place, ...] pulsing dots for cities or events.
-- "stat": {"value": "4,270 km", "label": "long", "sub": "optional small line", "start": s}: a big fact card (use the notes' numbers; 2-4 per video). "year": "1541" badge. "title": big text at the top (use sparingly).
+- "routes": [{"points":[place,place,...],"color","start","icon":"ship"|"plane","value": optional}] animated trade/voyage route with a moving ship or plane.
+- "pulses": [place,...] pulsing city/event dots.
+- "stat": {"value":"4,270 km","label":"max 4 words","sub":"optional short line","start":s,"pos":"top"|"bottom"} (2-4 per video).
+- "year": "1541" badge. "title": big text at the top, max 8 words.
 - "transition": entering this scene: one of %TRANS%.
 A "place" is a country name, a city from this list, or [lat, lon]: %CITIES%.
 
-CHARACTERS (only needed for story scenes; keep to at most 4): "characters" maps a name to a puppet spec with fields look (modern|traditional), gender (male|female), head (human), skin/hair/outfit/outfit2 (hex), crown (helmet|feathers|turban|kirita|jata|hair_bun|none), upper (bare|tunic|armor), lower (dhoti|skirt|pants|none), build (slim|normal|heavy), prop (none|sword|spear|musket|flag|bow|axe|shield|mace), extras (beard|moustache|tilak).
+TEXT RULES: every title/label/card is auto-fitted inside 6% side margins and wrapped to at most 2 lines. Minimum label 38 px and sub-line 30 px. Never write text that needs truncation. Fact card = a big number + a label of at most 4 words. Do not put a card where the captions sit (bottom of the frame).
 
-OUTPUT: JSON only with keys "title" (max 70 chars, curiosity-driven, may include one emoji), "thumb_text" (2-4 ALL CAPS words), "description" (2-3 sentences), "sources" (list of article names from the notes), "tags" (8-10 tags), "characters" (object, may be empty), "scenes" (list; each has "kind", "narration" and the fields above)."""
+CAMERA: every map scene must move (zoom, pan, or push). Never use the same view for more than 2 consecutive scenes. Use multi-level zooms world -> region -> country -> city. For tiny places such as Singapore use a city-level span (1-4 degrees) so the coastline is visible.
+
+CHARACTERS (only for valid story scenes, keep to at most 4): "characters" maps a name to a puppet spec with fields look (modern|traditional), gender (male|female), head (human), skin/hair/outfit/outfit2 (hex), crown (helmet|feathers|turban|kirita|jata|hair_bun|none), upper (bare|tunic|armor), lower (dhoti|skirt|pants|none), build (slim|normal|heavy), prop (none|sword|spear|musket|flag|bow|axe|shield|mace), extras (beard|moustache|tilak).
+
+OUTPUT: JSON only with keys "title" (max 70 chars, curiosity-driven, may include one emoji), "thumb_text" (2-4 ALL CAPS words), "description" (2-3 sentences), "sources" (list of article names from the notes), "tags" (8-10 tags), "characters" (object, may be empty), "scenes" (list; each has "visual_intent" and "narration", plus the fields above)."""
+
+
+CHART_DEFAULTS = ["#F4C430", "#4A90E2", "#2E9E5B", "#F28C28", "#8E44AD", "#E53935"]
 
 
 def _prompt(topic, notes):
@@ -74,7 +128,8 @@ def _prompt(topic, notes):
             .replace("%ACTIONS%", "|".join(ACTIONS)).replace("%EMOTIONS%", "|".join(EMOTIONS))
             .replace("%EFFECTS%", "|".join(EFFECTS)).replace("%CAMERAS%", "|".join(CAMERAS))
             .replace("%TRANS%", "|".join(TRANS)).replace("%CAMERA_MOVES%", "|".join(CAMERA_MOVES))
-            .replace("%OBJECTS%", "|".join(OBJECTS))
+            .replace("%OBJECTS%", "|".join(OBJECTS)).replace("%CHART_TYPES%", "|".join(CHART_TYPES))
+            .replace("%INTENTS%", "|".join(INTENTS)).replace("%MAXSTORY%", str(MAX_STORY_SCENES))
             .replace("%CITIES%", ", ".join(sorted(places.CITIES))))
 
 
@@ -104,42 +159,263 @@ def _view(g, v):
         if len(pts) >= 1:
             return {"fit_points": pts, "margin": _num(v.get("margin"), 1.6, 1.1, 3.0)}
     if v.get("center") is not None and places.resolve(g, v["center"]):
-        return {"center": v["center"], "span": _num(v.get("span"), 40, 4, 150)}
+        return {"center": v["center"], "span": _num(v.get("span"), 40, 1.0, 150)}
     return None
 
 
-def _map_scene(g, s, i):
+# --------------------------------------------------------------------------- intent
+def _infer_intent(narration, s):
+    n = narration or ""
+    if MERGE_RE.search(n):
+        return "merge_split"
+    if SIZE_RE.search(n) and re.search(r"compared|than|as big|fits|over|size", n, re.I):
+        return "size_compare"
+    if SHARE_RE.search(n) and not re.search(r"percent of the world", n, re.I):
+        return "chart"
+    if RANK_RE.search(n) and ECON_RE.search(n):
+        return "chart"
+    if TIME_RE.search(n) and ECON_RE.search(n):
+        return "chart"
+    if FLAG_RE.search(n):
+        return "flag_compare"
+    if STORY_EVENT_RE.search(n) and not STORY_BANNED.search(n):
+        return "story"
+    if TIMELINE_RE.search(n) and len(re.findall(r"\b(1[5-9]\d\d|20\d\d)\b", n)) >= 1:
+        return "timeline"
+    if re.search(r"\b(city|capital|downtown|port|harbour|harbor|coast|street)\b", n, re.I):
+        return "zoom_in"
+    return "map_story"
+
+
+def _event_bg(event):
+    for rx, bg in STORY_BG:
+        if rx.search(event or ""):
+            return bg
+    return None
+
+
+def _story_valid(g, s, narration):
+    event = _clean_text(s.get("story_event", ""))
+    if not event or len(event.split()) < 2:
+        return False, None, None
+    if not STORY_EVENT_RE.search(event):
+        return False, None, None
+    if STORY_BANNED.search(narration or ""):
+        return False, None, None
+    people = [_clean_text(x) for x in (s.get("story_people") or []) if _clean_text(x)]
+    bg = _event_bg(event) or _event_bg(narration) or "palace"
+    return True, bg, people
+
+
+# --------------------------------------------------------------------------- numbers
+def _note_numbers(notes):
+    out = []
+    for m in re.finditer(r"(?P<num>\d[\d,]*(?:\.\d+)?)\s*(?P<suf>billion|million|trillion|bn|mn|%)?", notes or "", re.I):
+        try:
+            v = float(m.group("num").replace(",", ""))
+        except Exception:
+            continue
+        out.append(v)
+        out.append(v / 100.0)
+        suf = (m.group("suf") or "").lower()
+        mult = {"billion": 1e9, "bn": 1e9, "million": 1e6, "mn": 1e6, "trillion": 1e12}.get(suf)
+        if mult:
+            out.append(v * mult)
+    return out
+
+
+def _latest_year(text):
+    years = [int(y) for y in re.findall(r"\b(1[5-9]\d\d|20\d\d)\b", text or "")]
+    return max(years) if years else None
+
+
+def _data_item(d, idx):
+    label = _clean_text(d.get("label", ""))[:24]
+    try:
+        value = float(d.get("value", 0))
+    except Exception:
+        value = 0.0
+    iso = str(d.get("flag", "") or "").upper()
+    return {"label": label, "value": value, "flag": iso if re.fullmatch(r"[A-Z]{3}", iso) else "",
+            "color": d.get("color") or CHART_DEFAULTS[idx % len(CHART_DEFAULTS)]}
+
+
+def _wb_replace(chart, g):
+    """Replace model numbers with real World Bank values. Returns chart or None."""
+    ind = wb.normalize_indicator(chart.get("indicator"))
+    if not ind:
+        return None
+    ctype = chart["type"]
+    y_to = int(_num(chart.get("year_to"), 0, 1960, 2100)) or None
+    y_from = int(_num(chart.get("year_from"), 1960, 1960, 2100))
+    iso = str(chart.get("iso", "") or "").upper()
+    items = chart.get("data") or []
+    source_year = None
+
+    if ctype in ("line", "bar") and re.fullmatch(r"[A-Z]{3}", iso):
+        rows = wb.series(ind, iso, start=y_from, end=y_to or 2100)
+        if len(rows) >= 2:
+            if len(rows) > 9:
+                idx = [round(i * (len(rows) - 1) / 8) for i in range(9)]
+                rows = [rows[i] for i in sorted(set(idx))]
+            chart["data"] = [{"label": str(y), "value": float(v), "flag": "", "color": CHART_DEFAULTS[i % len(CHART_DEFAULTS)]}
+                             for i, (y, v) in enumerate(rows)]
+            source_year = rows[-1][0]
+            chart["source"] = f"World Bank, {source_year}"
+            return chart
+        return None
+
+    if ctype in ("ranking", "donut") or (ctype == "bar" and items):
+        out = []
+        for i, d in enumerate(items):
+            i_iso = str(d.get("flag", "") or iso).upper()
+            if not re.fullmatch(r"[A-Z]{3}", i_iso):
+                return None
+            y, v = wb.latest(ind, i_iso, y_to)
+            if y is None:
+                return None
+            out.append({**_data_item(d, i), "value": float(v), "flag": i_iso})
+            source_year = max(source_year or 0, int(y))
+        if len(out) >= 2 or (ctype == "counter" and out):
+            chart["data"] = out
+            chart["source"] = f"World Bank, {source_year}"
+            return chart
+        return None
+
+    if ctype == "counter" and re.fullmatch(r"[A-Z]{3}", iso):
+        y, v = wb.latest(ind, iso, y_to)
+        if y is None:
+            return None
+        d = items[0] if items else {}
+        chart["data"] = [{**_data_item(d, 0), "value": float(v)}]
+        chart["source"] = f"World Bank, {y}"
+        return chart
+    return None
+
+
+def _validate_chart(g, raw, notes, narration):
+    if not isinstance(raw, dict):
+        return None
+    ctype = raw.get("type") if raw.get("type") in CHART_TYPES else "bar"
+    title = _clean_text(raw.get("title", ""))
+    if not title:
+        return None
+    unit = _clean_text(raw.get("unit", ""))[:28]
+    data = [_data_item(d, i) for i, d in enumerate(raw.get("data") or []) if isinstance(d, dict)]
+    chart = {"type": ctype, "title": title[:70], "unit": unit, "data": data,
+             "start": _num(raw.get("start"), 0.4, 0, 6), "source": _clean_text(raw.get("source", ""))[:60],
+             "indicator": raw.get("indicator"), "iso": raw.get("iso"),
+             "year_from": raw.get("year_from"), "year_to": raw.get("year_to")}
+
+    if chart.get("indicator") and (chart.get("iso") or any(d.get("flag") for d in data)):
+        replaced = _wb_replace(chart, g)
+        if not replaced:
+            return None
+        chart = replaced
+        if not chart.get("unit"):
+            chart["unit"] = wb.unit_for(chart.get("indicator"))
+    else:
+        nums = _note_numbers(notes)
+        verified = []
+        for d in data:
+            v = d["value"]
+            if any(abs(v - n) <= max(0.02 * abs(n), 0.51) for n in nums) and v != 0:
+                verified.append(d)
+        data = verified
+        if len(data) < (1 if ctype == "counter" else 2):
+            return None
+        chart["data"] = data
+        if not chart["source"]:
+            yr = _latest_year(notes) or _latest_year(narration)
+            chart["source"] = f"Research notes, {yr}" if yr else "Research notes"
+        if chart.get("year_to") is None:
+            chart["year_to"] = _latest_year(chart["source"])
+    chart["data"] = chart["data"][:9 if ctype == "line" else 6]
+    if ctype == "donut":
+        total = sum(abs(d["value"]) for d in chart["data"]) or 1
+        if not (80 <= total <= 120) and not chart.get("indicator"):
+            return None
+    return chart
+
+
+def _auto_chart(g, topic, narrations, notes, start_idx):
+    """If the model skipped charts on an economic topic, build one from real WB data."""
+    country = None
+    for w in re.findall(r"[A-Z][a-zA-Z]+", topic or ""):
+        c = g.find(w)
+        if c and c.name != "Antarctica":
+            country = c
+            break
+    if not country or not getattr(country, "iso", None):
+        return None
+    ind = None
+    for n in narrations:
+        if re.search(r"per capita|income", n, re.I):
+            ind = "gdp_per_capita"; break
+        if re.search(r"trade|exports?|imports?", n, re.I):
+            ind = "trade"; break
+        if re.search(r"population|people", n, re.I):
+            ind = "population"; break
+        if re.search(r"gdp|econom\w*|rich|wealth|grew|growth", n, re.I):
+            ind = "gdp"; break
+    if not ind:
+        return None
+    rows = wb.series(ind, country.iso, start=1960)
+    if len(rows) < 3:
+        return None
+    idx = [round(i * (len(rows) - 1) / 8) for i in range(9)]
+    rows = [rows[i] for i in sorted(set(idx))]
+    title = {"gdp": "GDP", "gdp_per_capita": "GDP PER CAPITA", "population": "POPULATION", "trade": "TRADE"}[ind]
+    return {"type": "line", "title": f"{title}, {country.name.upper()}", "unit": wb.unit_for(ind),
+            "data": [{"label": str(y), "value": float(v), "flag": "", "color": CHART_DEFAULTS[i % len(CHART_DEFAULTS)]}
+                     for i, (y, v) in enumerate(rows)],
+            "start": 0.4, "source": f"World Bank, {rows[-1][0]}"}
+
+
+# --------------------------------------------------------------------------- builders
+def _map_scene(g, s, i, intent=None):
     P = lambda q: places.resolve(g, q) is not None
     out = {"style": s.get("style") if s.get("style") in STYLES else "modern"}
+    out["visual_intent"] = intent or (s.get("visual_intent") if s.get("visual_intent") in INTENTS else "map_story")
     out["camera_move"] = s.get("camera_move") if s.get("camera_move") in CAMERA_MOVES else "drift"
     out["highlight"] = [{"country": c.name, "color": h.get("color", "#E53935"), "start": _num(h.get("start"), 0.4 + 0.15 * k, 0, 6),
                          "reveal": "wipe_ns" if h.get("reveal") == "wipe_ns" else "fade"}
                         for k, h in enumerate(s.get("highlight") or []) if isinstance(h, dict) and (c := g.find(h.get("country")))][:14]
-    out["labels"] = [{"text": _clean_text(l.get("text", ""))[:28], "at": l.get("at"), "style": l.get("style") if l.get("style") in LABEL_STYLES else "pill",
-                      "flag": l.get("flag"), "start": _num(l.get("start"), 0.6, 0, 6)}
-                     for l in (s.get("labels") or []) if isinstance(l, dict) and l.get("text") and P(l.get("at"))][:6]
-    out["arrows"] = [{"from": a.get("from"), "to": a.get("to"), "color": a.get("color", "#FFFFFF"), "start": _num(a.get("start"), 0.6, 0, 6),
-                      "curve": _num(a.get("curve"), 0.0, -0.4, 0.4)}
+    labels = []
+    for l in (s.get("labels") or []):
+        if not isinstance(l, dict) or not l.get("text") or not P(l.get("at")):
+            continue
+        txt = _clean_text(l.get("text", ""))
+        if not txt or len(txt) > 64:          # instructions say max 5 words; drop instead of clipping
+            continue
+        labels.append({"text": txt, "at": l.get("at"), "style": l.get("style") if l.get("style") in LABEL_STYLES else "pill",
+                       "flag": l.get("flag"), "start": _num(l.get("start"), 0.6, 0, 6)})
+    out["labels"] = labels[:6]
+    out["arrows"] = [{"from": a.get("from"), "to": a.get("to"), "color": a.get("color", "#FFFFFF"),
+                      "start": _num(a.get("start"), 0.6, 0, 6), "curve": _num(a.get("curve"), 0.0, -0.4, 0.4),
+                      "value": _num(a.get("value"), 0, 0, 1e12)}
                      for a in (s.get("arrows") or []) if isinstance(a, dict) and P(a.get("from")) and P(a.get("to"))][:5]
     out["measure"] = [{"from": m.get("from"), "to": m.get("to"), "start": _num(m.get("start"), 1.0, 0, 6)}
                       for m in (s.get("measure") or []) if isinstance(m, dict) and P(m.get("from")) and P(m.get("to"))][:2]
     cm = s.get("compare")
     if isinstance(cm, dict) and g.find(cm.get("country")) and P(cm.get("at")):
-        out["compare"] = {"country": g.find(cm["country"]).name, "at": cm.get("at"), "rotate": _num(cm.get("rotate"), 90, -360, 360),
-                          "start": _num(cm.get("start"), 0.4, 0, 6)}
+        out["compare"] = {"country": g.find(cm["country"]).name, "at": cm.get("at"),
+                          "rotate": _num(cm.get("rotate"), 90, -360, 360), "start": _num(cm.get("start"), 0.4, 0, 6)}
     out["features"] = [f.lower() for f in (s.get("features") or []) if isinstance(f, str) and f.lower() in places.FEATURES][:3]
-    out["routes"] = [{"points": r.get("points"), "color": r.get("color", "#FFFFFF"), "start": _num(r.get("start"), 0.4, 0, 6)}
+    out["routes"] = [{"points": r.get("points"), "color": r.get("color", "#FFFFFF"), "start": _num(r.get("start"), 0.4, 0, 6),
+                      "icon": "plane" if r.get("icon") == "plane" else "ship", "value": _num(r.get("value"), 0, 0, 1e12)}
                      for r in (s.get("routes") or []) if isinstance(r, dict) and isinstance(r.get("points"), list)
                      and len(r["points"]) >= 2 and all(P(p) for p in r["points"])][:2]
     out["pulses"] = [p for p in (s.get("pulses") or []) if P(p)][:4]
     st = s.get("stat")
     if isinstance(st, dict) and st.get("value"):
-        out["stat"] = {"value": _clean_text(st["value"])[:16], "label": _clean_text(st.get("label", ""))[:22],
-                       "sub": _clean_text(st.get("sub", ""))[:44], "start": _num(st.get("start"), 0.8, 0, 6)}
+        lab = " ".join(_clean_text(st.get("label", "")).split()[:4])
+        out["stat"] = {"value": _clean_text(st["value"])[:26], "label": lab, "sub": _clean_text(st.get("sub", ""))[:64],
+                       "start": _num(st.get("start"), 0.8, 0, 6), "pos": "bottom" if st.get("pos") == "bottom" else "top"}
     if s.get("year"):
         out["year"] = _clean_text(s["year"])[:12]
     if s.get("title"):
-        out["title"] = _clean_text(s["title"])[:60]
+        out["title"] = _clean_text(s["title"])[:72]
     view = _view(g, s.get("view"))
     if not view:
         names = [h["country"] for h in out["highlight"]]
@@ -149,7 +425,195 @@ def _map_scene(g, s, i):
     return out
 
 
-def _validate(d):
+def _merge_scene(g, s, narration):
+    ms = s.get("merge_split") or {}
+    regions = []
+    for q in ms.get("regions") or []:
+        c = g.find(q)
+        if c and c.name not in [r.name for r in regions]:
+            regions.append(c)
+    if len(regions) < 2:
+        return None
+    mode = "split" if str(ms.get("mode", "merge")).lower() == "split" else "merge"
+    colors = {}
+    palette = ["#E53935", "#1E5BC6", "#2E9E5B", "#F28C28"]
+    for i, c in enumerate(regions[:4]):
+        colors[c.name] = palette[i % len(palette)]
+    out = {"kind": "merge_split", "visual_intent": "merge_split", "style": s.get("style") if s.get("style") in STYLES else "modern",
+           "camera_move": s.get("camera_move") if s.get("camera_move") in CAMERA_MOVES else "push_in",
+           "highlight": [{"country": c.name, "color": colors[c.name], "start": 0.4 + 0.2 * i, "reveal": "wipe_ns"}
+                         for i, c in enumerate(regions[:4])],
+           "merge_split": {"regions": [c.name for c in regions[:4]], "mode": mode,
+                           "year": _clean_text(ms.get("year", ""))[:12],
+                           "label": _clean_text(ms.get("label", ""))[:60], "colors": colors},
+           "labels": [], "view": _view(g, s.get("view")) or {"fit": [c.name for c in regions[:4]], "margin": 1.35},
+           "view_end": _view(g, s.get("view_end")),
+           "year": _clean_text(ms.get("year", s.get("year", "")))[:12] or None,
+           "title": _clean_text(ms.get("title", s.get("title", "")))[:60]}
+    if not out["title"]:
+        out.pop("title")
+    return out
+
+
+def _flag_scene(g, s):
+    fc = s.get("flag_compare") or {}
+    items = []
+    for q in (fc.get("items") or s.get("items") or []):
+        if isinstance(q, str):
+            c = g.find(q)
+            if c:
+                items.append({"label": c.name, "flag": c.iso, "value": ""})
+        elif isinstance(q, dict):
+            c = g.find(q.get("label")) or g.find(q.get("country"))
+            iso = str(q.get("flag", "") or (c.iso if c else "")).upper()
+            label = _clean_text(q.get("label") or (c.name if c else ""))
+            if label and re.fullmatch(r"[A-Z]{3}", iso):
+                items.append({"label": label[:26], "flag": iso, "value": _clean_text(q.get("value", ""))[:16]})
+    if not items:
+        return None
+    return {"kind": "flag_compare", "visual_intent": "flag_compare",
+            "flag_compare": {"title": _clean_text(fc.get("title", s.get("title", "")))[:60],
+                             "subtitle": _clean_text(fc.get("subtitle", ""))[:48],
+                             "items": items[:4], "layout": "vs" if fc.get("layout") == "vs" else "row"}}
+
+
+def _timeline_scene(s):
+    tl = s.get("timeline") or {}
+    events = []
+    for e in (tl.get("events") or [])[:7]:
+        if not isinstance(e, dict):
+            continue
+        year = _clean_text(e.get("year", ""))[:10]
+        label = _clean_text(e.get("label", ""))[:48]
+        if year and label:
+            events.append({"year": year, "label": label})
+    if len(events) < 3:
+        return None
+    return {"kind": "timeline", "visual_intent": "timeline",
+            "timeline": {"title": _clean_text(tl.get("title", s.get("title", "Timeline")))[:60],
+                         "events": events,
+                         "source": _clean_text(tl.get("source", "Research notes"))[:60]}}
+
+
+def _size_scene(g, s):
+    cm = s.get("size_compare") or s.get("compare") or {}
+    c = g.find(cm.get("country"))
+    at_spec = cm.get("at") or cm.get("place")
+    at = places.resolve(g, at_spec)
+    if not c or not at:
+        return None
+    lat0, lat1, lon0, lon1 = c.mbbox[1], c.mbbox[3], c.mbbox[0], c.mbbox[2]
+    h = max(0.2, lat1 - lat0)
+    w = max(0.2, (lon1 - lon0) * max(0.2, math.cos(math.radians((lat0 + lat1) / 2))))
+    span = max(2.2, min(80.0, 2.8 * max(h, w)))
+    label = _clean_text(cm.get("label", f"{c.name} real size"))[:50]
+    out = {"kind": "size_compare", "visual_intent": "size_compare", "style": s.get("style") if s.get("style") in STYLES else "modern",
+           "camera_move": "push_in", "highlight": [],
+           "compare": {"country": c.name, "at": [at[0], at[1]], "rotate": _num(cm.get("rotate"), 90, -360, 360),
+                       "start": 0.5, "color": cm.get("color", "#E53935")},
+           "labels": [{"text": label, "at": [at[0], at[1]], "style": "tag", "start": 0.9}],
+           "pulses": [[at[0], at[1]]],
+           "view": _view(g, s.get("view")) or {"center": [at[0], at[1]], "span": span},
+           "view_end": _view(g, s.get("view_end")),
+           "year": _clean_text(s.get("year", ""))[:12] or None,
+           "title": _clean_text(cm.get("title", s.get("title", "")))[:60]}
+    if not out["year"]:
+        out.pop("year")
+    if not out["title"]:
+        out.pop("title")
+    return out
+
+
+def _story_scene(g, s, i, valid, bg_type, people):
+    actors = []
+    lower = s.get("_lower", {})
+    for a in (s.get("actors") or [])[:2]:
+        key = lower.get(str(a.get("id", "")).lower())
+        if not key:
+            continue
+        act = a.get("action") if a.get("action") in ACTIONS else "idle"
+        fac = a.get("facing") if a.get("facing") in ("left", "right") else None
+        x = _num(a.get("x"), 0.5, -0.3, 1.3)
+        it = {"id": key, "x": x, "facing": (1 if fac == "right" else -1) if fac else 0, "action": act,
+              "emotion": a.get("emotion") if a.get("emotion") in EMOTIONS else "neutral", "depth": "front"}
+        if a.get("x_end") is not None:
+            it["x_end"] = _num(a.get("x_end"), x, -0.3, 1.3)
+        actors.append(it)
+    if not actors:
+        return None
+    for k, a in enumerate(actors):
+        if a["facing"] == 0:
+            others = [b["x"] for j, b in enumerate(actors) if j != k]
+            a["facing"] = (1 if sum(others) / len(others) >= a["x"] else -1) if others else (1 if a["x"] < 0.5 else -1)
+    bg = s.get("bg") or {}
+    f = s.get("focus") or [0.5, 0.62]
+    objects = []
+    for obj in (s.get("objects") or [])[:2]:
+        if isinstance(obj, dict) and obj.get("type") in OBJECTS:
+            objects.append({"type": obj["type"], "x": _num(obj.get("x"), 0.5, 0.1, 0.9),
+                            "y": _num(obj.get("y"), 0.48, 0.15, 0.75),
+                            "scale": _num(obj.get("scale"), 0.65, 0.35, 1.0),
+                            "start": _num(obj.get("start"), 0.4, 0, 6)})
+    return {"kind": "story", "visual_intent": "story",
+            "bg": {"type": bg_type if bg_type in TYPES else (bg.get("type") if bg.get("type") in TYPES else "palace"),
+                   "time": bg.get("time") if bg.get("time") in ("dawn", "day", "dusk", "night") else "day",
+                   "mood": bg.get("mood") if bg.get("mood") in MOODS else "calm"},
+            "actors": actors, "objects": objects,
+            "effects": [e for e in (s.get("effects") or []) if e in EFFECTS][:3],
+            "camera": s.get("camera") if s.get("camera") in CAMERAS else "zoom_in",
+            "focus": [_num(f[0] if len(f) > 0 else 0.5, 0.5, 0.2, 0.8), _num(f[1] if len(f) > 1 else 0.62, 0.62, 0.3, 0.8)],
+            "shake": bool(s.get("shake")), "story_event": _clean_text(s.get("story_event", ""))[:60],
+            "story_people": people, "story_bg": bg_type}
+
+
+# --------------------------------------------------------------------------- camera variety
+def _view_sig(sc):
+    v = sc.get("view") or {}
+    if v.get("fit"):
+        return ("fit", tuple(sorted(v["fit"])), round(float(v.get("margin", 1.5)), 1))
+    if v.get("fit_points"):
+        return ("pts", tuple(map(str, v["fit_points"])), round(float(v.get("margin", 1.5)), 1))
+    if v.get("center") is not None:
+        return ("c", str(v["center"]), round(float(v.get("span", 40)) / 5))
+    return ("none",)
+
+
+def _camera_variety(scenes):
+    last = None
+    run = 0
+    moves = ["push_in", "travel_east", "pull_out", "travel_west", "travel_north", "travel_south"]
+    for i, sc in enumerate(scenes):
+        if sc["kind"] not in ("map", "merge_split", "size_compare"):
+            last, run = None, 0
+            continue
+        mv = sc.get("camera_move")
+        if mv not in CAMERA_MOVES or mv == "hold":
+            sc["camera_move"] = moves[i % len(moves)]
+        if sc.get("view_end") == sc.get("view"):
+            sc.pop("view_end", None)
+            if sc.get("camera_move") in ("drift", None):
+                sc["camera_move"] = moves[i % len(moves)]
+        sig = _view_sig(sc)
+        if sig == last:
+            run += 1
+        else:
+            run = 1
+        if run >= 3:
+            sc["camera_move"] = moves[i % len(moves)]
+            sc.pop("view_end", None)
+            v = sc.get("view") or {}
+            if v.get("fit"):
+                v["margin"] = round(min(2.5, float(v.get("margin", 1.5)) + 0.18), 2)
+            elif v.get("center") is not None:
+                span = float(v.get("span", 40))
+                v["span"] = round(span * 1.22, 1)
+            sig = _view_sig(sc)
+            run = 1
+        last = sig
+
+
+# --------------------------------------------------------------------------- validate
+def _validate(d, topic="", notes=""):
     global _geo
     if _geo is None:
         _geo = Geo("50m")
@@ -163,72 +627,88 @@ def _validate(d):
             chars[str(k)] = normalize(dict(v, name=str(k)))
     lower = {k.lower(): k for k in chars}
     out = []
+    story_count = 0
     for i, s in enumerate(scenes):
         nar = _clean_text(s.get("narration", ""))
         if len(nar.split()) < 5:
             raise ValueError(f"scene {i} narration too short")
-        kind = s.get("kind") if s.get("kind") in ("map", "globe", "story") else "map"
+        declared = s.get("visual_intent") if s.get("visual_intent") in INTENTS else None
+        declared_kind = s.get("kind") if s.get("kind") in ("map", "globe", "story", "chart", "timeline",
+                                                           "merge_split", "flag_compare", "size_compare") else None
+        fit = _infer_intent(nar, s)
+        intent = declared or fit
         if i == 0:
-            kind = "globe"
-        if kind == "globe":
+            intent = "zoom_in"
+        if intent == "story":
+            valid, bg_type, people = _story_valid(g, s, nar)
+            if not valid or story_count >= MAX_STORY_SCENES:
+                intent = fit if fit != "story" else ("timeline" if TIMELINE_RE.search(nar) else "map_story")
+            else:
+                s["_lower"] = lower
+                sc = _story_scene(g, s, i, valid, bg_type, people)
+                if sc:
+                    story_count += 1
+                    out.append(_finish_scene(sc, s, i, nar))
+                    continue
+                intent = "map_story"
+        if i == 0 or declared_kind == "globe":
+            intent = "zoom_in"
             gl = s.get("globe") or {}
             hl = [{"country": c.name, "color": h.get("color", "#E53935"), "start": 0.8}
                   for h in (s.get("highlight") or []) if isinstance(h, dict) and (c := g.find(h.get("country")))][:3]
             if not hl:
+                hl = [{"country": c.name, "color": "#F4C430", "start": 0.8}
+                      for c in (g.find(w) for w in PLACE_WORDS) if c][:1]
+            if not hl:
                 raise ValueError("globe scene needs a valid highlighted country")
             c0 = g.find(hl[0]["country"])
             lon = _num(gl.get("lon"), c0.center[1], -180, 180)
-            sc = {"kind": "globe", "globe": {"lon": lon, "lat": _num(gl.get("lat"), c0.center[0], -80, 80),
-                                             "from_lon": _num(gl.get("from_lon"), lon - 110, -360, 360),
-                                             "hl_start": _num(gl.get("hl_start"), 0.8, 0, 6)},
+            sc = {"kind": "globe", "visual_intent": "zoom_in",
+                  "globe": {"lon": lon, "lat": _num(gl.get("lat"), c0.center[0], -80, 80),
+                            "from_lon": _num(gl.get("from_lon"), lon - 110, -360, 360),
+                            "hl_start": _num(gl.get("hl_start"), 0.8, 0, 6)},
                   "highlight": hl, "title": _clean_text(s.get("title", ""))[:60]}
-        elif kind == "story":
-            actors = []
-            for a in (s.get("actors") or [])[:3]:
-                key = lower.get(str(a.get("id", "")).lower())
-                if not key:
-                    continue
-                act = a.get("action") if a.get("action") in ACTIONS else "idle"
-                fac = a.get("facing") if a.get("facing") in ("left", "right") else None
-                x = _num(a.get("x"), 0.5, -0.3, 1.3)
-                it = {"id": key, "x": x, "facing": (1 if fac == "right" else -1) if fac else 0, "action": act,
-                      "emotion": a.get("emotion") if a.get("emotion") in EMOTIONS else "neutral", "depth": "front"}
-                if a.get("x_end") is not None:
-                    it["x_end"] = _num(a.get("x_end"), x, -0.3, 1.3)
-                actors.append(it)
-            if not actors:
-                raise ValueError(f"scene {i} story needs at least one valid actor")
-            for k, a in enumerate(actors):
-                if a["facing"] == 0:
-                    others = [b["x"] for j, b in enumerate(actors) if j != k]
-                    a["facing"] = (1 if sum(others) / len(others) >= a["x"] else -1) if others else (1 if a["x"] < 0.5 else -1)
-            bg = s.get("bg") or {}
-            f = s.get("focus") or [0.5, 0.62]
-            objects = []
-            for obj in (s.get("objects") or [])[:2]:
-                if isinstance(obj, dict) and obj.get("type") in OBJECTS:
-                    objects.append({
-                        "type": obj["type"],
-                        "x": _num(obj.get("x"), 0.5, 0.1, 0.9),
-                        "y": _num(obj.get("y"), 0.48, 0.15, 0.75),
-                        "scale": _num(obj.get("scale"), 0.65, 0.35, 1.0),
-                        "start": _num(obj.get("start"), 0.4, 0, 6),
-                    })
-            sc = {"kind": "story",
-                  "bg": {"type": bg.get("type") if bg.get("type") in TYPES else "ocean",
-                         "time": bg.get("time") if bg.get("time") in ("dawn", "day", "dusk", "night") else "day",
-                         "mood": bg.get("mood") if bg.get("mood") in MOODS else "calm"},
-                  "actors": actors, "objects": objects,
-                  "effects": [e for e in (s.get("effects") or []) if e in EFFECTS][:3],
-                  "camera": s.get("camera") if s.get("camera") in CAMERAS else "zoom_in",
-                  "focus": [_num(f[0] if len(f) > 0 else 0.5, 0.5, 0.2, 0.8), _num(f[1] if len(f) > 1 else 0.62, 0.62, 0.3, 0.8)],
-                  "shake": bool(s.get("shake"))}
-        if kind == "map":
-            sc = _map_scene(g, s, i)
+            out.append(_finish_scene(sc, s, i, nar))
+            continue
+
+        sc = None
+        if intent in ("chart", "merge_split", "timeline", "flag_compare", "size_compare"):
+            if intent == "chart":
+                chart = _validate_chart(g, s.get("chart"), notes, nar)
+                if chart:
+                    sc = {"kind": "chart", "visual_intent": "chart", "chart": chart,
+                          "title": chart["title"]}
+            elif intent == "merge_split":
+                sc = _merge_scene(g, s, nar)
+            elif intent == "timeline":
+                sc = _timeline_scene(s)
+            elif intent == "flag_compare":
+                sc = _flag_scene(g, s)
+            elif intent == "size_compare":
+                sc = _size_scene(g, s)
+            if sc is None:
+                intent = "map_story"
+
+        if sc is None:
+            sc = _map_scene(g, s, i, intent)
             sc["kind"] = "map"
-        sc["narration"] = nar
-        sc["transition"] = s.get("transition") if s.get("transition") in TRANS else "dissolve"
-        out.append(sc)
+            if intent == "merge_split":
+                intent = "map_story"
+            if sc["visual_intent"] != "story":
+                sc["visual_intent"] = intent if intent in INTENTS else "map_story"
+        out.append(_finish_scene(sc, s, i, nar))
+
+    # If an economic topic ended up with no chart at all, add one from real data.
+    if not any(sc["kind"] == "chart" for sc in out) and topic:
+        auto = _auto_chart(g, topic, [sc["narration"] for sc in out], notes, 0)
+        if auto:
+            target = next((k for k, sc in enumerate(out)
+                           if sc["kind"] == "map" and TIME_RE.search(sc["narration"]) and ECON_RE.search(sc["narration"])), None)
+            if target is not None:
+                sc = {"kind": "chart", "visual_intent": "chart", "chart": auto, "title": auto["title"]}
+                out[target] = _finish_scene(sc, {"transition": out[target].get("transition", "dissolve")}, target, out[target]["narration"])
+
+    _camera_variety(out)
     words = sum(len(s["narration"].split()) for s in out)
     if not 120 <= words <= 240:
         raise ValueError(f"narration length {words} words")
@@ -243,11 +723,20 @@ def _validate(d):
     return d
 
 
+def _finish_scene(sc, s, i, nar):
+    sc["narration"] = nar
+    sc["transition"] = s.get("transition") if s.get("transition") in TRANS else "dissolve"
+    if sc["kind"] != "story":
+        sc.setdefault("visual_intent", s.get("visual_intent") if s.get("visual_intent") in INTENTS else "map_story")
+    return sc
+
+
+# --------------------------------------------------------------------------- timing
 def align_animation_timing(scenes, voice_durations):
     """Keep timed reveals inside their scene's spoken line, with time left to read."""
     if len(scenes) != len(voice_durations):
         raise ValueError("scene and voice-duration counts do not match")
-    timed_fields = ("highlight", "labels", "arrows", "measure", "routes", "objects")
+    timed_fields = ("highlight", "labels", "arrows", "measure", "routes", "objects", "pulses")
     for scene, duration in zip(scenes, voice_durations):
         try:
             duration = float(duration)
@@ -262,7 +751,7 @@ def align_animation_timing(scenes, voice_durations):
                 for element in elements:
                     if isinstance(element, dict) and "start" in element:
                         element["start"] = min(max(0.0, float(element["start"])), latest_start)
-        for element in (scene.get("compare"), scene.get("stat")):
+        for element in (scene.get("compare"), scene.get("stat"), scene.get("chart"), scene.get("timeline"), scene.get("merge_split")):
             if isinstance(element, dict) and "start" in element:
                 element["start"] = min(max(0.0, float(element["start"])), latest_start)
         globe = scene.get("globe")
@@ -275,7 +764,8 @@ def write(topic, notes):
     err = None
     for attempt in range(3):
         try:
-            return _validate(llm.generate_json(prompt))
+            p = prompt if not err else prompt + f"\n\nYour previous JSON was rejected by the validator: {err}. Return a corrected, complete JSON object only."
+            return _validate(llm.generate_json(p), topic=topic, notes=notes)
         except Exception as e:
             err = e
             print(f"storyboard attempt {attempt + 1} failed: {e}")

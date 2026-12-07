@@ -18,12 +18,34 @@ def timeline(audio_paths):
     return durs, seg, starts, D, sum(seg) + TAIL
 
 
+def sfx_events(scenes, starts):
+    """Whoosh on every scene change, pop when a timed element lands."""
+    events = []
+    for i, sc in enumerate(scenes):
+        if i > 0:
+            events.append((starts[i], "whoosh"))
+        base = starts[i]
+        for field in ("highlight", "labels", "arrows", "measure", "routes", "pulses", "objects"):
+            for el in (sc.get(field) or []):
+                if isinstance(el, dict) and "start" in el:
+                    events.append((base + float(el["start"]), "pop"))
+        for field in ("compare", "stat", "chart", "timeline", "merge_split", "flag_compare"):
+            el = sc.get(field)
+            if isinstance(el, dict):
+                events.append((base + float(el.get("start", 0.4)), "pop"))
+        globe = sc.get("globe")
+        if isinstance(globe, dict) and "hl_start" in globe:
+            events.append((base + float(globe["hl_start"]), "pop"))
+    return events
+
+
 def render(stage, audio_paths, scenes, out_path, ass_path=None, workdir="work/tmp", music_dir="music"):
     durs, seg, starts, D, total = timeline(audio_paths)
     n = len(seg)
     frames = int(math.ceil(total * FPS))
     voice = audio.build_voice_track(audio_paths, seg, workdir)
-    inputs, fc = audio.audio_inputs_and_filter(voice, total, music_dir)
+    sfx = audio.build_sfx_track(sfx_events(scenes, starts), total, workdir)
+    inputs, fc = audio.audio_inputs_and_filter(voice, total, music_dir, sfx)
     pre = f"ass={ass_path}," if ass_path else ""
     vf = f"[0:v]{pre}vignette=angle=PI/5,eq=contrast=1.04:saturation=1.06,format=yuv420p[v]"
     cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",

@@ -1,15 +1,19 @@
 """Animated map renderer (flat Mercator map + spinning globe) with highlights, labels, arrows,
 true-scale country overlays, measurements, stat cards, flags."""
-import math, os
+import math, os, re
 import numpy as np
 import skia
-from .geo.data import Geo, WS, mercator, merc_point, haversine_km
+from .geo.data import Geo, HighResGeo, WS, mercator, merc_point, haversine_km
 from .geo import places
 from .geo.flags import draw_flag
 from .anim.skx import fillp, strokep, lin_paint, rad_paint, mix, shade, col, ease, poly, OUT
 
 W, H = 1080, 1920
 YEL, WHITE = (255, 214, 0), (255, 255, 255)
+SAFE_X, SAFE_Y = int(round(W * 0.06)), 96
+CAPTION_TOP = 1520                      # ASS captions live below this line
+MIN_LABEL, MIN_SUB, MIN_TITLE = 38, 30, 44
+TEXT_BOXES = []                         # filled by text() for the QA script
 
 STYLES = {
     "modern": dict(top=(9, 38, 72), bot=(22, 88, 140), land=(188, 186, 148), border=(86, 92, 74), shelf=(90, 170, 220),
@@ -45,7 +49,35 @@ def tw(s, size):
     return font(size).measureText(s)
 
 
-def text(c, s, x, y, size, fill=WHITE, outline=(0, 0, 0), ow=None, align="center", alpha=255):
+def reset_text():
+    TEXT_BOXES.clear()
+
+
+def _record_text(c, s, x, y, size, w, align, role):
+    try:
+        # skia.Matrix is [scaleX, skewY, transX, skewX, scaleY, transY, ...].
+        # Only record text drawn in screen space (no scale/skew); keep translations
+        # so labels drawn under translate() still land at the right screen position.
+        m = c.getTotalMatrix()
+        if (abs(m[0] - 1) > 0.02 or abs(m[4] - 1) > 0.02
+                or abs(m[1]) > 0.02 or abs(m[3]) > 0.02):
+            return
+        tx, ty = m[2], m[5]
+    except Exception:
+        return
+    if align == "center":
+        x0 = x - w / 2
+    elif align == "right":
+        x0 = x - w
+    else:
+        x0 = x
+    TEXT_BOXES.append({"text": str(s), "role": role or "text", "size": int(round(size)),
+                       "x0": float(x0 + tx), "x1": float(x0 + w + tx), "y0": float(y + ty - size * 0.92),
+                       "y1": float(y + ty + size * 0.3)})
+
+
+def text(c, s, x, y, size, fill=WHITE, outline=(0, 0, 0), ow=None, align="center", alpha=255, role=None, min_size=MIN_SUB):
+    size = fit_size(s, W - 2 * SAFE_X, size, minimum=min_size)
     f = font(size)
     w = f.measureText(s)
     if align == "center":
@@ -58,11 +90,26 @@ def text(c, s, x, y, size, fill=WHITE, outline=(0, 0, 0), ow=None, align="center
         p.setStrokeJoin(skia.Paint.kRound_Join)
         c.drawString(s, x, y, f, p)
     c.drawString(s, x, y, f, fillp(fill, alpha))
+    ax = x + w / 2 if align == "center" else x + w if align == "right" else x
+    _record_text(c, s, ax, y, size, w, "center" if align == "center" else align, role)
 
 
 def wrap(s, size, maxw):
     lines, cur = [], ""
     for w in s.split():
+        if tw(w, size) > maxw:
+            if cur:
+                lines.append(cur)
+                cur = ""
+            part = ""
+            for char in w:
+                if part and tw(part + char, size) > maxw:
+                    lines.append(part)
+                    part = char
+                else:
+                    part += char
+            cur = part
+            continue
         t = (cur + " " + w).strip()
         if tw(t, size) <= maxw:
             cur = t
@@ -73,6 +120,30 @@ def wrap(s, size, maxw):
     if cur:
         lines.append(cur)
     return lines
+
+
+def fit_size(s, maxw, start, minimum=MIN_SUB):
+    for size in range(int(start), minimum - 1, -2):
+        if tw(s, size) <= maxw:
+            return size
+    return minimum
+
+
+def fit_lines(s, maxw, start, minimum=MIN_SUB, max_lines=None):
+    size = int(start)
+    while size >= minimum:
+        lines = wrap(s, size, maxw)
+        if max_lines is None or len(lines) <= max_lines:
+            return size, lines
+        size -= 2
+    return minimum, wrap(s, minimum, maxw)
+
+
+def clamp_center(x, y, width, height):
+    half_w, half_h = width / 2, height / 2
+    min_x, max_x = SAFE_X + half_w, W - SAFE_X - half_w
+    min_y, max_y = SAFE_Y + half_h, H - SAFE_Y - half_h
+    return min(max(x, min_x), max_x), min(max(y, min_y), max_y)
 
 
 def back(p):
@@ -126,16 +197,67 @@ def _camera_endpoint(cam, move):
     return cx, cy, k * 1.04
 
 
+def count_up_text(s, p):
+    """Animate the first number in a display string, preserving its format."""
+    p = max(0.0, min(1.0, float(p)))
+    if p >= 1.0:
+        return s
+    m = re.search(r"\d[\d,]*(?:\.\d+)?", str(s))
+    if not m:
+        return s
+    raw = m.group(0)
+    dec = len(raw.split(".")[1]) if "." in raw else 0
+    try:
+        target = float(raw.replace(",", ""))
+    except Exception:
+        return s
+    val = target * ease(p)
+    fmt = (f"{val:,.{dec}f}" if ("," in raw or target >= 1000) else f"{val:.{dec}f}")
+    return s[:m.start()] + fmt + s[m.end():]
+
+
 class MapRenderer:
     def __init__(self):
         self.geo = Geo("50m")
         self._ggeo = None
         self._cg = None
+        self._hgeo = None
+        self._hires_now = False
         for c in self.geo.countries:
             x0, y0 = merc_point(c.bbox[3], c.bbox[0])
             x1, y1 = merc_point(c.bbox[1], c.bbox[2])
             c.wb = (x0, y0, x1, y1)
             c.tone = 0.9 + 0.12 * ((sum(ord(ch) for ch in c.name) * 37) % 100) / 100
+
+    # ------------------------------------------------------------ geodata
+    def hires(self):
+        """Natural Earth 10m, loaded lazily only when a scene is zoomed in."""
+        if self._hgeo is None:
+            try:
+                self._hgeo = HighResGeo("10m")
+            except Exception as e:
+                print(f"[maps] 10m geodata unavailable, using 50m: {e}")
+                self._hgeo = False
+        return self._hgeo or None
+
+    def path_for(self, ct, hires=None):
+        hires = self._hires_now if hires is None else hires
+        if hires:
+            hg = self.hires()
+            if hg is not None:
+                hc = hg.find(ct.name)
+                if hc is not None:
+                    return hg.path(hc)
+        return self.geo.path(ct)
+
+    def geo_country(self, ct, hires=None):
+        hires = self._hires_now if hires is None else hires
+        if hires:
+            hg = self.hires()
+            if hg is not None:
+                return hg.find(ct.name) or ct
+        return ct
+
 
     # ------------------------------------------------------------ resolve
     def prepare(self, sc):
@@ -150,8 +272,12 @@ class MapRenderer:
         for l in sc.get("labels", []):
             pos = P(l.get("at"))
             if pos:
-                fl = g.find(l.get("flag")) if l.get("flag") else None
-                r["labels"].append(dict(l, pos=pos, iso=(fl.iso if fl else None)))
+                raw_flag = l.get("flag")
+                fl = g.find(raw_flag) if raw_flag else None
+                if fl is None and raw_flag:
+                    fl = g.by_iso.get(str(raw_flag).upper())
+                iso = (fl.iso if fl else (str(raw_flag).upper() if raw_flag else None))
+                r["labels"].append(dict(l, pos=pos, iso=iso, iso_name=(fl.name if fl else None)))
         for a in sc.get("arrows", []):
             A, B = P(a.get("from")), P(a.get("to"))
             if A and B:
@@ -180,12 +306,53 @@ class MapRenderer:
             pos = P(p)
             if pos:
                 r["pulses"].append(pos)
+        ms = sc.get("merge_split")
+        if isinstance(ms, dict):
+            regions = []
+            for name in ms.get("regions") or []:
+                c = g.find(name)
+                if c and all(c is not z["c"] for z in regions):
+                    regions.append({"c": c, "name": c.name, "color": hexc(ms.get("colors", {}).get(c.name) if isinstance(ms.get("colors"), dict) else None,
+                                                                            (229, 57, 53) if len(regions) % 2 == 0 else (30, 91, 198))})
+            if regions:
+                r["merge"] = {"regions": regions, "mode": "split" if ms.get("mode") == "split" else "merge",
+                              "year": ms.get("year"), "label": ms.get("label", "")}
         v = sc.get("view") or {}
         r["cam0"] = self._cam(v)
         r["cam1"] = self._cam(sc.get("view_end")) if sc.get("view_end") else \
             _camera_endpoint(r["cam0"], sc.get("camera_move", "drift"))
+
+        # Keep every animated object inside the visible frame.  Off-screen
+        # arrows/routes used to draw a line to nowhere and a ship that vanished.
+        b0, b1 = self._view_box(r["cam0"]), self._view_box(r["cam1"])
+        # Intersection: everything must stay in frame while the camera moves.
+        box = (max(b0[0], b1[0]), max(b0[1], b1[1]), min(b0[2], b1[2]), min(b0[3], b1[3]))
+        drop = 0
+        arrows = [a for a in r["arrows"] if self._inside(a["A"], box) and self._inside(a["B"], box)]
+        drop += len(r["arrows"]) - len(arrows)
+        routes = [rt for rt in r["routes"] if all(self._inside(p, box) for p in rt["pts"])]
+        drop += len(r["routes"]) - len(routes)
+        measures = [m for m in r["measures"] if self._inside(m["A"], box) and self._inside(m["B"], box)]
+        drop += len(r["measures"]) - len(measures)
+        labels = [l for l in r["labels"] if self._inside(l["pos"], box)]
+        drop += len(r["labels"]) - len(labels)
+        pulses = [p for p in r["pulses"] if self._inside(p, box)]
+        drop += len(r["pulses"]) - len(pulses)
+        r["arrows"], r["routes"], r["measures"], r["labels"], r["pulses"] = arrows, routes, measures, labels, pulses
+        if drop:
+            print(f"[maps] skipped {drop} off-screen route/arrow/label item(s)")
+
         sc["_r"] = r
         return sc
+
+    def _view_box(self, cam):
+        cx, cy, k = cam
+        hw, hh = W / (2 * k), H / (2 * k)
+        return (cx - hw, cy - hh, cx + hw, cy + hh)
+
+    def _inside(self, p, box):
+        x, y = merc_point(*p)
+        return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
     def _cam(self, v):
         v = v or {}
@@ -231,22 +398,27 @@ class MapRenderer:
         cx, cy, k = self.cam(sc, lt, D)
         vr = (cx - W / 2 / k, cy - H / 2 / k, cx + W / 2 / k, cy + H / 2 / k)
         S = lambda x, y: (W / 2 + (x - cx) * k, H / 2 + (y - cy) * k)
+        pxdeg = k * WS / 360
+        self._hires_now = pxdeg > 16          # city/country-level zoom -> Natural Earth 10m
         c.save()
         c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-cx, -cy)
         self._grat(c, st, k, vr)
-        geo = self.geo if (k * WS / 360) > 14 else self.coarse()      # px per degree: coarse shapes when zoomed far out
+        self._waves(c, st, lt, k, vr)
+        geo = self.geo if pxdeg > 3.6 else self.coarse()   # coarse shapes when zoomed far out
         vis = [ct for ct in geo.countries if not (ct.wb[2] < vr[0] or ct.wb[0] > vr[2] or ct.wb[3] < vr[1] or ct.wb[1] > vr[3])]
         shelf, bord = strokep(st["shelf"], 16 / k, 55), strokep(st["border"], 1.3 / k, 170)
         for ct in vis:
-            c.drawPath(geo.path(ct), shelf)
+            c.drawPath(self.path_for(ct), shelf)
         for ct in vis:
-            pth = geo.path(ct)
+            pth = self.path_for(ct)
             c.drawPath(pth, fillp(shade(st["land"], ct.tone)))
             c.drawPath(pth, bord)
         for f in r["feats"]:
             self._feature(c, st, f, lt, k)
         for h in r["hl"]:
             self._highlight(c, h, lt, k, st)
+        if "merge" in r:
+            self._merge_map(c, r["merge"], lt, k, st)
         if "compare" in r:
             self._compare(c, r["compare"], lt, k)
         for rt in r["routes"]:
@@ -278,12 +450,34 @@ class MapRenderer:
             p.moveTo(0, float(y[0])); p.lineTo(WS, float(y[0]))
         c.drawPath(p, strokep(st["grat"], 1.4 / k, 22, cap=False))
 
+    def _waves(self, c, st, lt, k, vr):
+        """Animated sea swell under the land layer (only visible in water)."""
+        sp = 150.0 / max(k, 0.35)
+        n = 0
+        y = math.floor(vr[1] / sp) * sp
+        row = 0
+        while y < vr[3] and n < 260:
+            x = math.floor(vr[0] / sp) * sp + (sp * 0.5 if row % 2 else 0)
+            while x < vr[2] and n < 260:
+                ph = math.sin((x * 0.013 + y * 0.021) + lt * 1.5 + row * 0.7)
+                ln = sp * 0.34
+                amp = sp * 0.05
+                p = skia.Path()
+                p.moveTo(x, y + ph * amp)
+                p.quadTo(x + ln * 0.5, y - amp * 1.5 + ph * amp, x + ln, y + ph * amp * 0.4)
+                c.drawPath(p, strokep(mix(st["shelf"], (255, 255, 255), 0.55), max(1.0, 2.2 / max(k, 0.2)), 48 + 28 * (0.5 + 0.5 * ph)))
+                n += 1
+                x += sp
+            y += sp * 0.62
+            row += 1
+
+
     def _highlight(self, c, h, lt, k, st):
         t = lt - h["start"]
         if t < 0:
             return
         a = ease(t / 0.7)
-        path = self.geo.path(h["c"])
+        path = self.path_for(h["c"])
         pulse = 0.9 + 0.1 * math.sin(lt * 3)
         col_ = h["color"]
         c.save()
@@ -306,7 +500,7 @@ class MapRenderer:
             return
         a = ease(t / 0.6)
         ang = cm["rot"] * (0.25 + 0.75 * ease(t / 1.2)) if t < 1.2 else cm["rot"]
-        ct = cm["c"]
+        ct = self.geo_country(cm["c"])
         lat0, lon0 = ct.center
         th = math.radians(ang)
         lat_t, lon_t = cm["at"]
@@ -325,6 +519,46 @@ class MapRenderer:
             c.drawPath(p, strokep(cm["color"], wdt / k, al * a))
         c.drawPath(p, fillp(cm["color"], 200 * a))
         c.drawPath(p, strokep((255, 255, 255), 2.4 / k, 220 * a))
+
+    def _merge_map(self, c, m, lt, k, st):
+        regs = m["regions"]
+        if len(regs) < 2:
+            return
+        pts = [merc_point(*z["c"].center) for z in regs]
+        ax = sum(p[0] for p in pts) / len(pts)
+        ay = sum(p[1] for p in pts) / len(pts)
+        a = ease((lt - 0.35) / 1.2)
+        if a <= 0:
+            return
+        for z, (x, y) in zip(regs, pts):
+            colr = z["color"]
+            path = self.path_for(z["c"])
+            c.drawPath(path, strokep(colr, 34 / k, 40 * a))
+            c.drawPath(path, fillp(colr, 70 * a))
+            dx, dy = ax - x, ay - y
+            dist = math.hypot(dx, dy) or 1
+            ux, uy = dx / dist, dy / dist
+            if m["mode"] == "split":
+                ux, uy = -ux, -uy
+            for i in range(3):
+                ph = ((lt * 0.55 + i / 3) % 1)
+                px, py = x + dx * ph, y + dy * ph
+                s = 26 / k
+                ang = math.atan2(uy, ux)
+                tip = (px + ux * s * 0.8, py + uy * s * 0.8)
+                l = (px + math.cos(ang + 2.5) * s, py + math.sin(ang + 2.5) * s)
+                r = (px + math.cos(ang - 2.5) * s, py + math.sin(ang - 2.5) * s)
+                c.drawPath(poly([tip, l, r]), fillp(colr, 220 * a * (1 - 0.45 * ph)))
+        if m["mode"] == "split":
+            dx, dy = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
+            mx, my = (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2
+            d = math.hypot(dx, dy) or 1
+            nx, ny = -dy / d, dx / d
+            ln = d * 0.55 * a
+            p = skia.Path()
+            p.moveTo(mx - nx * ln, my - ny * ln); p.lineTo(mx + nx * ln, my + ny * ln)
+            c.drawPath(p, strokep((255, 255, 255), 5 / k, 210 * a))
+
 
     def _feature(self, c, st, f, lt, k):
         pts = [merc_point(lat, lon) for lat, lon in f["pts"]]
@@ -363,15 +597,41 @@ class MapRenderer:
         f = ease(t / float(rt.get("dur", 2.5)))
         pp = prefix(pts, f)
         color = hexc(rt.get("color"), (255, 255, 255))
+        val = float(rt.get("value", 1.0) or 1.0)
+        w = max(4.0, min(18.0, 5.0 + 4.5 * math.log1p(max(val, 0.1)))) / k
         path = skia.Path(); path.moveTo(*pp[0])
         for q in pp[1:]:
             path.lineTo(*q)
         dash = skia.DashPathEffect.Make([22 / k, 16 / k], -lt * 40 / k)
-        pnt = strokep(color, 6 / k, 240)
+        pnt = strokep(color, w, 240)
         pnt.setPathEffect(dash)
-        c.drawPath(path, strokep((0, 0, 0), 10 / k, 90)); c.drawPath(path, pnt)
+        c.drawPath(path, strokep((0, 0, 0), w + 4 / k, 90)); c.drawPath(path, pnt)
         x, y = pp[-1]
         c.drawCircle(x, y, 15 / k, fillp(color)); c.drawCircle(x, y, 15 / k, strokep(OUT, 3 / k))
+        if f < 1.0:
+            ang = math.atan2(pp[-1][1] - pp[-2][1], pp[-1][0] - pp[-2][0]) if len(pp) > 1 else 0.0
+            s = 22 / k
+            for i in range(3):
+                bx, by = x - math.cos(ang) * (18 + i * 12) / k, y - math.sin(ang) * (18 + i * 12) / k
+                c.drawCircle(bx, by, (5 - i) / k, fillp((255, 255, 255), 150 - i * 40))
+            c.save(); c.translate(x, y); c.rotate(math.degrees(ang))
+            if rt.get("icon") == "plane":
+                c.drawPath(poly([(s * 1.2, 0), (-s * 0.7, s * 0.62), (-s * 0.25, 0), (-s * 0.7, -s * 0.62)]), fillp(color))
+                c.drawLine(-s * 0.2, 0, s * 0.5, 0, strokep((255, 255, 255), 3 / k))
+            else:
+                hull = skia.Path()
+                hull.moveTo(-s * 0.9, -s * 0.18); hull.lineTo(s * 0.8, -s * 0.18)
+                hull.lineTo(s * 0.55, s * 0.45); hull.lineTo(-s * 0.65, s * 0.45); hull.close()
+                c.drawPath(hull, fillp((240, 240, 245)))
+                c.drawPath(hull, strokep(OUT, 2.5 / k))
+                c.drawLine(0, -s * 0.15, 0, -s * 1.25, strokep(OUT, 3 / k))
+                c.drawPath(poly([(0, -s * 1.15), (s * 0.72, -s * 0.36), (0, -s * 0.36)]), fillp(color))
+            c.restore()
+        else:
+            for i in range(2):
+                ph = ((lt * 0.7 + i * 0.5) % 1)
+                c.drawCircle(x, y, (18 + ph * 55) / k, strokep(color, (5 * (1 - ph) + 1) / k, 210 * (1 - ph)))
+
 
     def _arrow(self, c, a, lt, k):
         t = lt - float(a.get("start", 0.5))
@@ -392,7 +652,11 @@ class MapRenderer:
         path = skia.Path(); path.moveTo(*pts[0])
         for q in pts[1:]:
             path.lineTo(*q)
-        w = float(a.get("width", 11))
+        try:
+            val = float(a.get("value", 0) or 0)
+        except Exception:
+            val = 0.0
+        w = float(a.get("width", 0) or (8.0 + min(18.0, 5.0 * math.log1p(max(val, 0.1))) if val else 11.0))
         c.drawPath(path, strokep((0, 0, 0), (w + 8) / k, 110)); c.drawPath(path, strokep(color, w / k))
         (x0, y0), (x1, y1) = pts[-2], pts[-1]
         ang = math.atan2(y1 - y0, x1 - x0)
@@ -434,12 +698,20 @@ class MapRenderer:
             if ang > 90: ang -= 180
             if ang < -90: ang += 180
             km = m["km"]
-            c.save(); c.translate(mx, my); c.rotate(ang); c.scale(a, a)
             l1 = m.get("text") or f"{km * 0.621371:,.0f} mi"
             l2 = "" if m.get("text") else f"{km:,.0f} km"
-            text(c, l1, 0, -54 if l2 else -22, 62, YEL)
+            s1 = fit_size(l1, W - 2 * SAFE_X - 80, 62)
+            s2 = fit_size(l2, W - 2 * SAFE_X - 80, 48) if l2 else 0
+            box_w = max(tw(l1, s1), tw(l2, s2) if l2 else 0) + 40
+            box_h = 130 if l2 else 90
+            rad = math.radians(ang)
+            rot_w = abs(math.cos(rad)) * box_w + abs(math.sin(rad)) * box_h
+            rot_h = abs(math.sin(rad)) * box_w + abs(math.cos(rad)) * box_h
+            mx, my = clamp_center(mx, my, rot_w, rot_h)
+            c.save(); c.translate(mx, my); c.rotate(ang); c.scale(a, a)
+            text(c, l1, 0, -54 if l2 else -22, s1, YEL)
             if l2:
-                text(c, l2, 0, -8, 48, WHITE)
+                text(c, l2, 0, -8, s2, WHITE)
             c.restore()
         for l in r["labels"]:
             t = lt - float(l.get("start", 0.6))
@@ -459,53 +731,146 @@ class MapRenderer:
             t = lt - 0.1
             a = ease(t / 0.4)
             s = str(sc["year"])
-            w = tw(s, 92) + 60
-            c.save(); c.translate(56 + w / 2, 168 + (1 - a) * -40)
+            size = fit_size(s, W - 2 * SAFE_X - 60, 92, 44)
+            w = tw(s, size) + 60
+            cx, cy = clamp_center(56 + w / 2, 184 + (1 - a) * -40, w, 100)
+            c.save(); c.translate(cx, cy)
             c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-w / 2, -66, w, 100), 26, 26), fillp((15, 20, 40), 220 * a))
             c.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-w / 2, -66, w, 100), 26, 26), strokep(YEL, 4, 255 * a))
-            text(c, s, 0, 10, 92, YEL, None, alpha=255 * a)
+            text(c, s, 0, 10, size, YEL, None, alpha=255 * a, role="year")
             c.restore()
+        if "merge" in r:
+            self._merge_overlay(c, r["merge"], lt)
         if sc.get("title"):
             self._title(c, sc["title"], lt)
         if sc.get("stat"):
             self._stat(c, sc["stat"], lt)
 
+    def _merge_overlay(self, c, m, lt):
+        regs = m["regions"][:2]
+        if not regs:
+            return
+        a = ease((lt - 0.35) / 1.0)
+        if a <= 0:
+            return
+        fw, fh = 210, 140
+        cy = 1080
+        if m["mode"] == "merge":
+            xa0, xb0, xa1, xb1 = 260, 820, 390, 690
+        else:
+            xa0, xb0, xa1, xb1 = 390, 690, 240, 840
+        xs = [xa0 + (xa1 - xa0) * a, xb0 + (xb1 - xb0) * a]
+        for reg, x in zip(regs, xs):
+            iso = reg["c"].iso
+            c.save(); c.translate(x, cy); c.scale(0.8 + 0.2 * a, 0.8 + 0.2 * a)
+            if iso:
+                draw_flag(c, iso, -fw / 2, -fh / 2, fw, fh, 255)
+            else:
+                c.drawRect(skia.Rect.MakeXYWH(-fw / 2, -fh / 2, fw, fh), fillp(reg["color"]))
+            c.restore()
+            size, lines = fit_lines(str(reg["name"]).upper(), 360, 48, MIN_LABEL, 2)
+            for j, ln in enumerate(lines):
+                text(c, ln, x, cy + fh / 2 + 46 + j * size * 1.1, size, WHITE, role="label", min_size=MIN_LABEL)
+        badge = f"{'MERGE' if m['mode'] == 'merge' else 'SPLIT'} {m.get('year') or ''}".strip()
+        size = fit_size(badge, W - 2 * SAFE_X - 40, 54, MIN_LABEL)
+        text(c, badge, W / 2, cy, size, YEL, role="label", min_size=MIN_LABEL)
+        if m.get("label"):
+            size, lines = fit_lines(m["label"], W - 2 * SAFE_X - 40, 46, MIN_LABEL, 2)
+            for j, ln in enumerate(lines):
+                text(c, ln, W / 2, 1400 + j * size * 1.1, size, WHITE, role="label", min_size=MIN_LABEL)
+
     def _label(self, c, l, x, y, a, st):
         s = str(l.get("text", ""))
         style = l.get("style", "pill")
         iso = l.get("iso")
+        max_w = W - 2 * SAFE_X
+
+        # A flag already names the country.  If the label repeats that name,
+        # show the flag alone instead of flag + duplicate country text.
+        if iso and style not in ("title", "number"):
+            norm = s.strip().lower()
+            names = {str(l.get("iso_name") or "").strip().lower(), str(iso).strip().lower()}
+            if norm and norm in names:
+                fw2, fh2 = 104, 68
+                x, y = clamp_center(x, y, fw2 + 18, fh2 + 18)
+                c.save(); c.translate(x, y); c.scale(max(a, 0.01), max(a, 0.01))
+                al = min(1.0, a) * 255
+                c.drawRRect(skia.RRect.MakeRectXY(
+                    skia.Rect.MakeXYWH(-fw2 / 2 - 7, -fh2 / 2 - 7, fw2 + 14, fh2 + 14), 14, 14),
+                    fillp((10, 16, 34), 205 * min(1.0, a)))
+                draw_flag(c, iso, -fw2 / 2, -fh2 / 2, fw2, fh2, al)
+                c.restore()
+                return
+
+        if style == "title":
+            size, lines = fit_lines(s.upper(), max_w - 24, min(int(l.get("size", 96)), 110), MIN_TITLE, 2)
+            line_h = size * 1.12
+            width = max((tw(line, size) for line in lines), default=0) + 24
+            height = len(lines) * line_h
+            x, y = clamp_center(x, y, width, height)
+            c.save(); c.translate(x, y); c.scale(max(a, 0.01), max(a, 0.01))
+            al = min(1.0, a) * 255
+            baseline = -height / 2 + size
+            for line in lines:
+                text(c, line, 0, baseline, size, WHITE, alpha=al, role="title", min_size=MIN_TITLE)
+                baseline += line_h
+            c.restore()
+            return
+        if style == "number":
+            size = fit_size(s, max_w - 24, min(int(l.get("size", 74)), 100), 44)
+            width, height = tw(s, size) + 24, size + 28
+            x, y = clamp_center(x, y, width, height)
+            c.save(); c.translate(x, y); c.scale(max(a, 0.01), max(a, 0.01))
+            text(c, s, 0, size * 0.36, size, YEL, alpha=min(1.0, a) * 255, role="label", min_size=MIN_LABEL)
+            c.restore()
+            return
+        if style == "small":
+            fw = 58 if iso else 0
+            size, lines = fit_lines(s, max_w - fw - 24, 42, MIN_LABEL, 2)
+            line_h = size * 1.08
+            width = max((tw(line, size) for line in lines), default=0) + fw + 24
+            height = max(len(lines) * line_h + 18, 50 if iso else 0)
+            x, y = clamp_center(x, y, width, height)
+            c.save(); c.translate(x, y); c.scale(max(a, 0.01), max(a, 0.01))
+            al = min(1.0, a) * 255
+            if iso:
+                draw_flag(c, iso, -width / 2 + 8, -height / 2 + 6, 48, 32, al)
+            baseline = -height / 2 + size * 0.72 + (6 if len(lines) == 1 else 0)
+            for line in lines:
+                text(c, line, fw / 2 + 6, baseline, size, WHITE, alpha=al, role="label", min_size=MIN_LABEL)
+                baseline += line_h
+            c.restore()
+            return
+
+        fw = 62 if iso else 0
+        size, lines = fit_lines(s, max_w - 44 - fw, min(int(l.get("size", 46)), 64), MIN_LABEL, 2)
+        line_h = size * 1.12
+        width = max((tw(line, size) for line in lines), default=0) + 44 + fw
+        hh = len(lines) * line_h + 28
+        x, y = clamp_center(x, y, width, hh)
         c.save(); c.translate(x, y); c.scale(max(a, 0.01), max(a, 0.01))
         al = min(1.0, a) * 255
-        if style == "title":
-            text(c, s.upper(), 0, 30, int(l.get("size", 96)), WHITE, alpha=al)
-        elif style == "number":
-            text(c, s, 0, 24, int(l.get("size", 74)), YEL, alpha=al)
-        elif style == "small":
-            w = tw(s, 38) + (50 if iso else 0)
-            if iso:
-                draw_flag(c, iso, -w / 2, -17, 44, 30, al)
-            text(c, s, (22 if iso else 0), 10, 38, WHITE, alpha=al)
-        else:   # pill
-            size = int(l.get("size", 42))
-            fw = 62 if iso else 0
-            w = tw(s, size) + 44 + fw
-            hh = size + 28
-            fill = (255, 214, 0) if style == "tag" else (14, 20, 40)
-            tc = (20, 20, 30) if style == "tag" else WHITE
-            rr = skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-w / 2, -hh / 2, w, hh), hh / 2, hh / 2)
-            c.drawRRect(rr, fillp(fill, 225 * min(1.0, a))); c.drawRRect(rr, strokep((255, 255, 255), 3, 230 * min(1.0, a)))
-            if iso:
-                draw_flag(c, iso, -w / 2 + 16, -hh / 2 + (hh - 34) / 2, 52, 34, al)
-            text(c, s, fw / 2 + 6, size * 0.36, size, tc, None, alpha=al)
+        fill = (255, 214, 0) if style == "tag" else (14, 20, 40)
+        tc = (20, 20, 30) if style == "tag" else WHITE
+        rr = skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-width / 2, -hh / 2, width, hh), hh / 2, hh / 2)
+        c.drawRRect(rr, fillp(fill, 225 * min(1.0, a))); c.drawRRect(rr, strokep((255, 255, 255), 3, 230 * min(1.0, a)))
+        if iso:
+            draw_flag(c, iso, -width / 2 + 16, -17, 52, 34, al)
+        baseline = -hh / 2 + size * 0.85
+        for line in lines:
+            text(c, line, fw / 2 + 6, baseline, size, tc, None, alpha=al, role="label", min_size=MIN_LABEL)
+            baseline += line_h
         c.restore()
 
     def _title(self, c, s, lt):
         a = ease(lt / 0.5)
         size = 92 if len(s) < 22 else 76 if len(s) < 40 else 62
-        lines = wrap(s.upper(), size, 960)[:3]
+        size, lines = fit_lines(s.upper(), W - 2 * SAFE_X - 24, size, MIN_TITLE, 2)
+        line_h = size * 1.12
         y = 250 + (1 - a) * -50
+        y = min(max(y, SAFE_Y + size), CAPTION_TOP - (len(lines) - 1) * line_h - size * 0.2)
         for i, ln in enumerate(lines):
-            text(c, ln, W / 2, y + i * size * 1.12, size, YEL if i == 0 else WHITE, alpha=255 * a)
+            text(c, ln, W / 2, y + i * line_h, size, YEL if i == 0 else WHITE, alpha=255 * a, role="title", min_size=MIN_TITLE)
 
     def _stat(self, c, stt, lt):
         t = lt - float(stt.get("start", 0.6))
@@ -513,19 +878,39 @@ class MapRenderer:
             return
         a = back(t / 0.5)
         val, lab, sub = str(stt.get("value", "")), str(stt.get("label", "")), str(stt.get("sub", ""))
-        size = 150 if len(val) < 8 else 112 if len(val) < 12 else 84
-        w = max(tw(val, size), tw(lab, 56) if lab else 0, tw(sub, 40) if sub else 0) + 90
-        hh = size + (70 if lab else 0) + (62 if sub else 0) + 40
-        c.save(); c.translate(W / 2, 330 if stt.get("pos", "top") == "top" else 1450); c.scale(max(a, 0.01), max(a, 0.01))
+        max_w = W - 2 * SAFE_X - 64
+        size, val_lines = fit_lines(val, max_w, 150 if len(val) < 8 else 112 if len(val) < 12 else 84, 44, 2)
+        lab_size, lab_lines = fit_lines(lab.upper(), max_w, 56, MIN_LABEL, 2) if lab else (0, [])
+        sub_size, sub_lines = fit_lines(sub, max_w, 40, MIN_SUB, 2) if sub else (0, [])
+        sections = [
+            {"lines": val_lines, "size": size, "color": YEL, "role": "card", "min": 44},
+            {"lines": lab_lines, "size": lab_size, "color": WHITE, "role": "card-label", "min": MIN_LABEL},
+            {"lines": sub_lines, "size": sub_size, "color": (190, 205, 235), "role": "sub", "min": MIN_SUB},
+        ]
+        sections = [s for s in sections if s["lines"]]
+        gaps = 16 * max(0, len(sections) - 1)
+        content_h = sum(len(s["lines"]) * s["size"] * 1.12 for s in sections) + gaps
+        w = min(max(tw(line, s["size"]) for s in sections for line in s["lines"]) + 64, W - 2 * SAFE_X)
+        hh = min(content_h + 56, CAPTION_TOP - SAFE_Y - 24)
+        top = stt.get("pos", "top") == "top"
+        cy = 340 if top else 1180
+        half = hh / 2
+        cy = max(SAFE_Y + half, min(CAPTION_TOP - half - 16, cy))
+        c.save(); c.translate(W / 2, cy); c.scale(max(a, 0.01), max(a, 0.01))
         al = min(1.0, a) * 255
         rr = skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(-w / 2, -hh / 2, w, hh), 34, 34)
         c.drawRRect(rr, fillp((10, 16, 34), 232 * min(1.0, a))); c.drawRRect(rr, strokep(YEL, 5, al))
-        y = -hh / 2 + size * 0.95 + 14
-        text(c, val, 0, y, size, YEL, alpha=al)
-        if lab:
-            y += 62; text(c, lab.upper(), 0, y, 52, WHITE, alpha=al)
-        if sub:
-            y += 56; text(c, sub, 0, y, 38, (190, 205, 235), None, alpha=al)
+        y = -content_h / 2
+        shown_lines = [count_up_text(val, t / 0.8)] if len(val_lines) == 1 else val_lines
+        for s in sections:
+            font_size = s["size"]
+            y += font_size * 0.85
+            use = shown_lines if s["role"] == "card" else s["lines"]
+            for line in use:
+                text(c, line, 0, y, font_size, s["color"], None if s["color"] != YEL else (0, 0, 0),
+                     alpha=al, role=s["role"], min_size=s["min"])
+                y += font_size * 1.12
+            y += 16
         c.restore()
 
     def _finish(self, c, sc, st):
@@ -539,7 +924,9 @@ class MapRenderer:
     # ------------------------------------------------------------ globe
     def draw_globe(self, c, sc, lt, D):
         if self._ggeo is None:
-            self._ggeo = Geo("110m")
+            # 110m Natural Earth drops Singapore (and many small states), so the
+            # hook globe appeared to highlight nothing.
+            self._ggeo = self.geo
         g = self._ggeo
         gl = sc.get("globe") or {}
         e = ease(lt / max(0.1, D))
@@ -567,9 +954,16 @@ class MapRenderer:
             x = np.where(vis, x, x / n); y = np.where(vis, y, y / n)
             return cx + R * x, cy - R * y, vis
 
+        def project_pt(lat, lon):
+            lo, la = math.radians(lon), math.radians(lat)
+            x = math.cos(la) * math.sin(lo - lo0)
+            y = math.cos(pl0) * math.sin(la) - math.sin(pl0) * math.cos(la) * math.cos(lo - lo0)
+            z = math.sin(pl0) * math.sin(la) + math.cos(pl0) * math.cos(la) * math.cos(lo - lo0)
+            return cx + R * x, cy - R * y, z
+
         c.save()
         c.clipPath(skia.Path.Circle(cx, cy, R), skia.ClipOp.kIntersect, True)
-        hlpaths = []
+        hlpaths, hmarks = [], []
         land = skia.Path(); land.setFillType(skia.PathFillType.kEvenOdd)
         for ct in g.countries:
             lo_ok = True
@@ -587,6 +981,7 @@ class MapRenderer:
             hit = next((v for kname, v in hl.items() if g.find(kname) is ct), None)
             if hit:
                 hlpaths.append((cp, hit))
+                hmarks.append((ct, hit))
             else:
                 land.addPath(cp)
         c.drawPath(land, fillp((70, 128, 92)))
@@ -599,6 +994,36 @@ class MapRenderer:
             c.drawPath(cp, strokep((255, 255, 255), 2.4, 220 * a))
         c.drawCircle(cx, cy, R, rad_paint(cx - R * 0.35, cy - R * 0.4, R * 1.5, [(255, 255, 255, 40), (0, 0, 0, 0), (0, 0, 20, 150)], [0, 0.5, 1]))
         c.restore()
+
+        # A small pulsing marker makes a tiny state visible at globe scale.
+        for ct, hit in hmarks[:2]:
+            try:
+                lat_c, lon_c = ct.center
+            except Exception:
+                continue
+            px, py, z = project_pt(float(lat_c), float(lon_c))
+            if z < 0.05:
+                continue
+            pulse = 0.5 + 0.5 * math.sin(lt * 4.2)
+            c.drawCircle(px, py, 18 + 10 * pulse, strokep(hit, 4, 230))
+            c.drawCircle(px, py, 9, fillp(hit, 255))
+            c.drawCircle(px, py, 9, strokep(WHITE, 2.5, 240))
+            lab = str(ct.name).upper()
+            lsize, lines = fit_lines(lab, 300, 42, MIN_LABEL, 1)
+            lw = max((tw(q, lsize) for q in lines), default=0)
+            if px + 26 + lw <= W - SAFE_X:
+                lx, align = px + 26, "left"
+            else:
+                lx, align = px - 26, "right"
+            if align == "left":
+                lx = min(max(lx, SAFE_X), W - SAFE_X - lw)
+            else:
+                lx = max(min(lx, W - SAFE_X), SAFE_X + lw)
+            ly = min(max(py + 12, SAFE_Y + lsize), CAPTION_TOP - lsize)
+            for j, ln in enumerate(lines):
+                text(c, ln, lx, ly + j * lsize * 1.08, lsize, WHITE, align=align,
+                     role="label", min_size=MIN_LABEL)
+
         if sc.get("title"):
             self._title(c, sc["title"], lt)
         if sc.get("stat"):

@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from . import topics, research, storyboard, voice, render, captions, thumbnail, uploader
@@ -7,29 +8,64 @@ DRY = os.environ.get("DRY_RUN", "1") != "0"
 CAPTIONS = os.environ.get("CAPTIONS", "1") == "1"
 
 
+def _pick_hero(scenes):
+    """Pick the frame that actually explains the topic, not a random map."""
+    for ctype in ("counter", "ranking", "line", "bar", "donut"):
+        for i, s in enumerate(scenes):
+            if s.get("kind") == "chart" and (s.get("chart") or {}).get("type") == ctype:
+                return i
+    for key in ("compare", "highlight"):
+        for i, s in enumerate(scenes):
+            if s.get("kind") in ("map", "merge_split", "size_compare") and s.get(key):
+                return i
+    return 0
+
+
+def _hero_subtitle(scene):
+    ch = scene.get("chart") or {}
+    return ch.get("title") or scene.get("title") or ""
+
+
+def load_storyboard():
+    """Either reuse a validated storyboard JSON or generate a fresh one."""
+    path = os.environ.get("STORYBOARD_JSON")
+    if path:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if raw.get("scenes") and all("kind" in s for s in raw["scenes"]):
+            return raw, "", []
+        title = os.environ.get("TOPIC") or raw.get("title") or ""
+        query = os.environ.get("TOPIC_QUERY") or raw.get("research_query") or title
+        notes, srcs = research.fetch(query)
+        return storyboard._validate(raw, topic=title, notes=notes), notes, srcs
+
+    title, query = topics.pick_topic()
+    notes, srcs = research.fetch(query)
+    return storyboard.write(title, notes), notes, srcs
+
+
 def main():
     work = Path("work")
     work.mkdir(exist_ok=True)
 
-    title, query = topics.pick_topic()
-    print(f"[topic]   {title}")
-    notes, srcs = research.fetch(query)
-    print(f"[notes]   {len(notes)} chars from {', '.join(t for t, _ in srcs)}")
-
-    sb = storyboard.write(title, notes)
+    sb, notes, srcs = load_storyboard()
     scenes = sb["scenes"]
     words = sum(len(s["narration"].split()) for s in scenes)
-    kinds = {k: sum(1 for s in scenes if s["kind"] == k) for k in ("globe", "map", "story")}
+    kinds = {}
+    for s in scenes:
+        kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
     print(f"[story]   {sb['title']} | {len(scenes)} scenes {kinds}, {words} words")
     print(f"[hook]    {scenes[0]['narration']}")
+    storyboard_path = work / "storyboard.json"
+    storyboard_path.write_text(json.dumps(sb, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"[json]    {storyboard_path}")
 
     auds = voice.synthesize_scenes([s["narration"] for s in scenes], str(work / "aud"))
     storyboard.align_animation_timing(scenes, [voice.duration(path) for path in auds])
     stage = Stage(sb["characters"], scenes)
 
+    durs, seg, starts, D, total = render.timeline(auds)
     ass = None
     if CAPTIONS:
-        durs, seg, starts, D, total = render.timeline(auds)
         ass = (work / "captions.ass").as_posix()
         captions.build_ass(captions.scene_words([s["narration"] for s in scenes], starts, durs, render.audio.PRE), ass)
 
@@ -37,13 +73,18 @@ def main():
     total, _ = render.render(stage, auds, scenes, final, ass_path=ass, workdir=str(work / "tmp"))
     print(f"[video]   {total:.1f}s -> {final}")
 
-    hero_i = next((i for i, s in enumerate(scenes) if s["kind"] == "map" and (s.get("highlight") or s.get("compare"))), 1)
+    hero_i = _pick_hero(scenes)
+    hero_t = max(0.8, min(float(D[hero_i]) - 0.7, float(D[hero_i]) * 0.82))
     hero = str(work / "hero.jpg")
-    stage.still(hero_i, 2.4, hero)
+    stage.still(hero_i, hero_t, hero)
     thumb = str(work / "thumb.jpg")
-    thumbnail.make(hero, sb["thumb_text"], thumb)
+    thumbnail.make(hero, sb["thumb_text"], thumb, subtitle=_hero_subtitle(scenes[hero_i]))
+    print(f"[thumb]   scene {hero_i + 1} ({scenes[hero_i].get('kind')}) -> {thumb}")
 
-    src = "\n".join(f"• {t}: {u}" for t, u in srcs)
+    if srcs:
+        src = "\n".join(f"• {t}: {u}" for t, u in srcs)
+    else:
+        src = "\n".join(f"• {t}" for t in sb.get("sources", []))
     desc = (f"{sb['description']}\n\n📚 Sources:\n{src}\n"
             "Map data: Natural Earth (public domain).\n\n"
             "ℹ️ Animated maps are simplified illustrations and borders are approximate. "
@@ -55,7 +96,7 @@ def main():
         print("DRY_RUN: skipping upload")
         return
     uploader.upload(final, thumb, sb["title"] + " #shorts", desc, tags)
-    topics.mark_used(title)
+    topics.mark_used(sb["title"])
 
 
 if __name__ == "__main__":

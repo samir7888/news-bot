@@ -1,10 +1,13 @@
 """Phrase-level animated captions (ASS), timed to each scene's narration clip."""
 import os, re
+from functools import lru_cache
+import skia
 
 FONT = os.environ.get("CAPTION_FONT", "DejaVu Sans")
 SIZE = int(os.environ.get("CAPTION_SIZE", "62"))
 HI, WHITE = "&H00D7FF&", "&HFFFFFF&"
 MAX_WORDS, MAX_CHARS = 5, 28
+CAPTION_MAX_WIDTH = 840
 STOP_WORDS = {
     "a", "an", "and", "are", "as", "at", "but", "by", "can", "for", "from",
     "has", "how", "in", "into", "is", "it", "its", "of", "on", "or", "so",
@@ -19,7 +22,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Main,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00151C28,&H38070D18,-1,0,0,0,100,100,0,0,3,14,1,5,56,56,104,1
+Style: Main,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00151C28,&H38070D18,-1,0,0,0,100,100,0,0,3,14,1,5,100,100,140,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -47,6 +50,10 @@ def scene_words(narrations, starts, durs, pre):
 def _chunks(words):
     out, cur = [], []
     for i, w in enumerate(words):
+        candidate = " ".join(x["word"] for x in cur + [w])
+        if cur and _text_width(candidate) > CAPTION_MAX_WIDTH:
+            out.append(cur)
+            cur = []
         cur.append(w)
         chars = sum(len(x["word"]) + 1 for x in cur)
         end_p = w["word"].rstrip().endswith((".", ",", "!", "?", ";", ":"))
@@ -67,6 +74,27 @@ def _emphasis_index(chunk):
     return max(content, key=lambda item: len(item[1]["word"]))[0] if content else 0
 
 
+@lru_cache(maxsize=8)
+def _caption_font(size):
+    face = skia.Typeface.MakeFromName(FONT, skia.FontStyle())
+    return skia.Font(face or skia.Typeface.MakeDefault(), size)
+
+
+def _text_width(text, size=SIZE):
+    return _caption_font(size).measureText(text)
+
+
+def _caption_layout(chunk):
+    text = " ".join(word["word"] for word in chunk)
+    size = SIZE
+    width = _text_width(text, size)
+    while width > CAPTION_MAX_WIDTH and size > 32:
+        size -= 2
+        width = _text_width(text, size)
+    scale_x = min(100.0, CAPTION_MAX_WIDTH * 100.0 / max(width, 1.0))
+    return size, scale_x
+
+
 def build_ass(words, path, pos=(540, 1640)):
     lines = [HEADER.replace("{font}", FONT).replace("{size}", str(SIZE))]
     chunks = _chunks(words)
@@ -82,9 +110,11 @@ def build_ass(words, path, pos=(540, 1640)):
         for i, word in enumerate(chunk):
             txt = word["word"].replace("\\", "").replace("{", "").replace("}", "")
             parts.append(f"{{\\1c{HI if i == key else WHITE}}}{txt}")
+        caption_size, scale_x = _caption_layout(chunk)
         animation = (
             f"{{\\an5\\move({pos[0]},{pos[1] + 30},{pos[0]},{pos[1]},0,170)"
-            "\\fad(90,110)\\fscx97\\fscy97\\t(0,170,\\fscx100\\fscy100)}"
+            f"\\fad(90,110)\\fs{caption_size}\\fscx{scale_x * 0.97:.1f}\\fscy97"
+            f"\\t(0,170,\\fscx{scale_x:.1f}\\fscy100)}}"
         )
         lines.append(
             f"Dialogue: 0,{_t(start)},{_t(end)},Main,,0,0,0,,{animation}"

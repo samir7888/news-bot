@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mapbot.captions import build_ass
+from mapbot.captions import (
+    CAPTION_MAX_WIDTH,
+    _caption_layout,
+    _text_width,
+    build_ass,
+)
 
 
 class CaptionTests(unittest.TestCase):
@@ -26,6 +31,16 @@ class CaptionTests(unittest.TestCase):
         self.assertNotIn(r"\fscx122", dialogue[0])
         text = re.sub(r"\{[^}]*\}", "", dialogue[0].rsplit(",,", 1)[-1])
         self.assertEqual(text, "Russia has eleven zones.")
+
+    def test_long_caption_is_scaled_inside_safe_width(self):
+        chunk = [{"word": "supercalifragilisticexpialidocious"}]
+
+        size, scale = _caption_layout(chunk)
+
+        self.assertLessEqual(
+            _text_width(chunk[0]["word"], size) * scale / 100,
+            CAPTION_MAX_WIDTH,
+        )
 
 
 if __name__ == "__main__":

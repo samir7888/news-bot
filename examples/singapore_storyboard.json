@@ -1,0 +1,402 @@
+{
+  "title": "Why Singapore Became So Rich",
+  "thumb_text": "TINY ISLAND, HUGE WEALTH",
+  "description": "A tiny island with almost no land and no resources became one of the richest places on Earth. This short follows Singapore from a trading post on the Malay Peninsula to a global financial hub.",
+  "sources": [
+    "Economy of Singapore",
+    "History of Singapore",
+    "State of Singapore (Malaysia)"
+  ],
+  "tags": [
+    "singapore",
+    "economy",
+    "geography",
+    "history",
+    "trade",
+    "asia",
+    "shorts",
+    "maps"
+  ],
+  "characters": {
+    "raffles": {
+      "look": "traditional",
+      "gender": "male",
+      "skin": "#E0AC69",
+      "hair": "#3B2A1A",
+      "outfit": "#1E3A5F",
+      "outfit2": "#F4C430",
+      "crown": "none",
+      "upper": "tunic",
+      "lower": "pants",
+      "build": "normal",
+      "prop": "none",
+      "extras": []
+    },
+    "soldier": {
+      "look": "traditional",
+      "gender": "male",
+      "skin": "#D9A066",
+      "hair": "#1A1A1A",
+      "outfit": "#556B2F",
+      "outfit2": "#3B3B3B",
+      "crown": "helmet",
+      "upper": "armor",
+      "lower": "pants",
+      "build": "heavy",
+      "prop": "musket",
+      "extras": []
+    }
+  },
+  "scenes": [
+    {
+      "visual_intent": "zoom_in",
+      "narration": "How did a tiny island with no resources become so rich?",
+      "globe": {
+        "from_lon": -20,
+        "lon": 103.8,
+        "lat": 1.35
+      },
+      "highlight": [
+        {
+          "country": "Singapore",
+          "color": "#F4C430"
+        }
+      ],
+      "title": "WHY SO RICH?"
+    },
+    {
+      "visual_intent": "map_story",
+      "narration": "Singapore sits at the tip of the Malay Peninsula, between two oceans.",
+      "style": "modern",
+      "camera_move": "drift",
+      "view": {
+        "fit": [
+          "Singapore",
+          "Malaysia",
+          "Indonesia"
+        ],
+        "margin": 1.6
+      },
+      "highlight": [
+        {
+          "country": "Singapore",
+          "color": "#F4C430",
+          "start": 0.4
+        }
+      ],
+      "labels": [
+        {
+          "text": "Singapore",
+          "at": "Singapore",
+          "style": "small",
+          "flag": "SGP",
+          "start": 0.7
+        },
+        {
+          "text": "Malay Peninsula",
+          "at": [7.0, 99.0],
+          "style": "tag",
+          "start": 0.9
+        },
+        {
+          "text": "INDIAN OCEAN",
+          "at": [-14.0, 92.0],
+          "style": "small",
+          "start": 1.1
+        },
+        {
+          "text": "SOUTH CHINA SEA",
+          "at": [8.0, 126.0],
+          "style": "small",
+          "start": 1.3
+        }
+      ],
+      "arrows": [
+        {
+          "from": [1.1, 103.4],
+          "to": [1.25, 104.9],
+          "color": "#4A90E2",
+          "start": 1.1,
+          "curve": 0.2
+        }
+      ]
+    },
+    {
+      "visual_intent": "zoom_in",
+      "narration": "Its deep, sheltered harbour made it a natural stop for passing ships.",
+      "style": "modern",
+      "camera_move": "push_in",
+      "view": {
+        "center": "Singapore",
+        "span": 3.0
+      },
+      "highlight": [
+        {
+          "country": "Singapore",
+          "color": "#2E9E5B",
+          "start": 0.3
+        }
+      ],
+      "labels": [
+        {
+          "text": "Sheltered harbour",
+          "at": "Singapore",
+          "style": "pill",
+          "start": 0.7
+        }
+      ],
+      "routes": [
+        {
+          "points": [
+            [1.08, 103.5],
+            [1.28, 104.35]
+          ],
+          "color": "#F4C430",
+          "icon": "ship",
+          "start": 0.9
+        }
+      ]
+    },
+    {
+      "visual_intent": "story",
+      "narration": "In 1819, Stamford Raffles signed a treaty to open a British trading port.",
+      "story_event": "1819 Raffles treaty signing",
+      "story_people": [
+        "Stamford Raffles"
+      ],
+      "bg": {
+        "type": "palace",
+        "time": "day",
+        "mood": "calm"
+      },
+      "actors": [
+        {
+          "id": "raffles",
+          "x": 0.46,
+          "facing": "right",
+          "action": "point",
+          "emotion": "neutral"
+        }
+      ],
+      "camera": "push_in",
+      "focus": [
+        0.5,
+        0.6
+      ]
+    },
+    {
+      "visual_intent": "timeline",
+      "narration": "By 1867 it was a Crown Colony, but war soon changed everything.",
+      "timeline": {
+        "title": "SINGAPORE THROUGH TIME",
+        "events": [
+          {
+            "year": "1819",
+            "label": "Raffles opens a trading port"
+          },
+          {
+            "year": "1867",
+            "label": "Becomes a Crown Colony"
+          },
+          {
+            "year": "1942",
+            "label": "Japanese invasion"
+          },
+          {
+            "year": "1945",
+            "label": "Japanese surrender"
+          },
+          {
+            "year": "1963",
+            "label": "Joins Malaysia"
+          }
+        ],
+        "source": "Research notes, 1963"
+      }
+    },
+    {
+      "visual_intent": "story",
+      "narration": "Japan invaded in 1942 and occupied the island until its surrender in 1945.",
+      "story_event": "1942 Japanese attack on Singapore",
+      "story_people": [],
+      "bg": {
+        "type": "battlefield",
+        "time": "dusk",
+        "mood": "tense"
+      },
+      "actors": [
+        {
+          "id": "soldier",
+          "x": 0.44,
+          "facing": "right",
+          "action": "walk",
+          "emotion": "angry"
+        }
+      ],
+      "camera": "pan_right",
+      "focus": [
+        0.5,
+        0.62
+      ],
+      "shake": true
+    },
+    {
+      "visual_intent": "merge_split",
+      "narration": "In 1963 Singapore merged with Malaya to form Malaysia.",
+      "merge_split": {
+        "regions": [
+          "Singapore",
+          "Malaysia"
+        ],
+        "mode": "merge",
+        "year": "1963",
+        "label": "Singapore joins Malaysia",
+        "title": "THE MERGER"
+      }
+    },
+    {
+      "visual_intent": "merge_split",
+      "narration": "In 1965 it was pushed out, becoming a tiny independent city-state.",
+      "merge_split": {
+        "regions": [
+          "Malaysia",
+          "Singapore"
+        ],
+        "mode": "split",
+        "year": "1965",
+        "label": "Singapore becomes independent",
+        "title": "PUSHED OUT"
+      }
+    },
+    {
+      "visual_intent": "chart",
+      "narration": "Then something remarkable happened: income per person began to soar.",
+      "chart": {
+        "type": "line",
+        "title": "GDP PER CAPITA, SINGAPORE",
+        "unit": "US$ per person",
+        "indicator": "gdp_per_capita",
+        "iso": "SGP",
+        "year_from": 1960,
+        "data": [
+          {
+            "label": "1960",
+            "value": 0
+          }
+        ],
+        "start": 0.4,
+        "source": "World Bank, 2025"
+      }
+    },
+    {
+      "visual_intent": "chart",
+      "narration": "Today it ranks among the most open and competitive economies on Earth.",
+      "chart": {
+        "type": "ranking",
+        "title": "GDP PER CAPITA, 2025",
+        "unit": "US$ per person",
+        "indicator": "gdp_per_capita",
+        "data": [
+          {
+            "label": "Singapore",
+            "value": 0,
+            "flag": "SGP"
+          },
+          {
+            "label": "United States",
+            "value": 0,
+            "flag": "USA"
+          },
+          {
+            "label": "Britain",
+            "value": 0,
+            "flag": "GBR"
+          },
+          {
+            "label": "Japan",
+            "value": 0,
+            "flag": "JPN"
+          },
+          {
+            "label": "Malaysia",
+            "value": 0,
+            "flag": "MYS"
+          }
+        ],
+        "start": 0.4,
+        "source": "World Bank, 2025"
+      }
+    },
+    {
+      "visual_intent": "chart",
+      "narration": "Its income per person is now among the highest in the world.",
+      "chart": {
+        "type": "counter",
+        "title": "INCOME PER PERSON",
+        "unit": "US$ per person",
+        "indicator": "gdp_per_capita",
+        "iso": "SGP",
+        "data": [
+          {
+            "label": "GDP per person",
+            "value": 0
+          }
+        ],
+        "start": 0.4,
+        "source": "World Bank, 2025"
+      }
+    },
+    {
+      "visual_intent": "flag_compare",
+      "narration": "Singapore is a small country with a huge global reach.",
+      "flag_compare": {
+        "title": "SINGAPORE",
+        "subtitle": "A SMALL COUNTRY",
+        "items": [
+          {
+            "label": "Singapore",
+            "flag": "SGP"
+          },
+          {
+            "label": "Malaysia",
+            "flag": "MYS"
+          }
+        ],
+        "layout": "row"
+      }
+    },
+    {
+      "visual_intent": "map_story",
+      "narration": "Ships still crowd its straits today. Follow for more maps like this.",
+      "style": "modern",
+      "camera_move": "travel_east",
+      "view": {
+        "center": "Singapore",
+        "span": 2.2
+      },
+      "highlight": [
+        {
+          "country": "Singapore",
+          "color": "#F4C430",
+          "start": 0.3
+        }
+      ],
+      "pulses": [
+        "Singapore"
+      ],
+      "routes": [
+        {
+          "points": [
+            [1.14, 103.35],
+            [1.32, 104.35]
+          ],
+          "color": "#F4C430",
+          "icon": "ship",
+          "start": 0.7
+        }
+      ],
+      "title": "STILL A GATEWAY"
+    }
+  ],
+  "research_query": "Singapore history economy"
+}
