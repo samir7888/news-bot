@@ -15,7 +15,8 @@ def _client():
 def upload(video, thumb, title, description, tags):
     yt = _client()
     body = {"snippet": {"title": title[:100], "description": description[:4900], "tags": tags,
-                        "categoryId": "25"},  # News & Politics
+                        "categoryId": os.environ.get("YT_CATEGORY", "27"),
+                        "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}}
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(video, chunksize=-1, resumable=True))

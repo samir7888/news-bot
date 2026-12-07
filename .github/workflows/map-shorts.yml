@@ -1,47 +1,52 @@
-name: news-shorts
+name: map-shorts
 on:
   schedule:
-    - cron: "0 */5 * * *"   # every 5 hours (00, 05, 10, 15, 20 UTC)
+    - cron: "41 5,15 * * *"   # twice a day
   workflow_dispatch:
+    inputs:
+      topic:
+        description: "Optional: force a topic (a Wikipedia-searchable phrase)"
+        required: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: news-shorts
+  group: map-shorts
   cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core libgl1 libegl1 libfontconfig1 libfreetype6
       - run: pip install -r requirements.txt
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/huggingface
-          key: whisper-base-en
-      - run: python -m newsbot.main
+          path: data
+          key: natural-earth-v1
+      - run: python -m mapbot.main
         env:
+          DRY_RUN: "0"
           CLIENT_ID: ${{ secrets.CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          CHANNEL_NAME: "Bolt News"
-      - name: Save story history
+          TOPIC: ${{ github.event.inputs.topic }}
+      - name: Save topic history
         if: success()
         run: |
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
-          git add state/used_stories.json
-          git commit -m "update used stories" || echo "nothing to commit"
+          git add state/used_topics.json
+          git commit -m "update used topics" || echo "nothing to commit"
           git pull --rebase && git push
       - uses: actions/upload-artifact@v4
         if: always()

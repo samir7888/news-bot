@@ -1,9 +1,7 @@
 requests
-feedparser
-trafilatura
 edge-tts
 pillow
 numpy
-faster-whisper
+skia-python
 google-api-python-client
 google-auth

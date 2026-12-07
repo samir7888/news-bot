@@ -1,0 +1,8 @@
+.env
+client_secret.json
+.venv/
+__pycache__/
+*.py[cod]
+work/*
+!work/.gitkeep
+music/*.mp3
