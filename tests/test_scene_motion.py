@@ -29,6 +29,39 @@ class SceneMotionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "counts do not match"):
             align_animation_timing([{}], [])
 
+    def test_map_reveals_and_camera_follow_spoken_word_boundaries(self):
+        boundaries = [
+            {"word": "We", "start": 0.0, "end": 0.16},
+            {"word": "reach", "start": 0.2, "end": 0.42},
+            {"word": "Nepal,", "start": 0.45, "end": 0.72},
+        ]
+        scenes = [{
+            "camera_cue": "reach",
+            "highlight": [{"cue": "Nepal", "start": 0.1}],
+        }]
+
+        align_animation_timing(scenes, [2.4], [boundaries], pre_roll=0.3)
+
+        self.assertAlmostEqual(scenes[0]["camera_start"], 0.5)
+        self.assertAlmostEqual(scenes[0]["highlight"][0]["start"], 0.75)
+
+    def test_camera_waits_for_cue_then_finishes_smoothly(self):
+        renderer = object.__new__(MapRenderer)
+        scene = {
+            "_r": {"cam0": (500.0, 700.0, 2.0), "cam1": (800.0, 900.0, 3.0)},
+            "camera_start": 2.0,
+        }
+
+        before = renderer.cam(scene, 1.9, 10.0)
+        at_start = renderer.cam(scene, 2.0, 10.0)
+        moving = renderer.cam(scene, 3.0, 10.0)
+        at_end = renderer.cam(scene, 10.0, 10.0)
+
+        self.assertEqual(before, scene["_r"]["cam0"])
+        self.assertEqual(at_start, scene["_r"]["cam0"])
+        self.assertNotEqual(moving, scene["_r"]["cam0"])
+        self.assertEqual(at_end, scene["_r"]["cam1"])
+
     def test_camera_moves_match_their_direction(self):
         camera = (500.0, 700.0, 2.0)
 

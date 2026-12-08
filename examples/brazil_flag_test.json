@@ -1,0 +1,203 @@
+{
+  "title": "Brazil: One Country, Many Worlds",
+  "thumb_text": "BRAZIL, MANY WORLDS",
+  "description": "A map-led journey from the Amazon's rivers to the Cerrado and Brazil's Atlantic cities, with the country's real flag shown in its map outline.",
+  "sources": [
+    "IBGE, Brazil in Figures",
+    "WWF, Amazon",
+    "WWF, Cerrado"
+  ],
+  "tags": [
+    "Brazil",
+    "geography",
+    "Amazon",
+    "Cerrado",
+    "maps",
+    "Shorts"
+  ],
+  "characters": {},
+  "scenes": [
+    {
+      "kind": "map",
+      "transition": "dissolve",
+      "narration": "Brazil covers nearly half of South America. Its immense borders connect tropical forest, open savanna, wetlands, and a long Atlantic coast.",
+      "title": "NEARLY HALF A CONTINENT",
+      "view": {
+        "fit": [
+          "Brazil"
+        ],
+        "margin": 1.55
+      },
+      "camera_move": "push_in",
+      "highlight": [
+        {
+          "country": "Brazil",
+          "color": "#2E9E5B",
+          "start": 0.4
+        }
+      ]
+    },
+    {
+      "kind": "map",
+      "transition": "dissolve",
+      "narration": "In the north, the Amazon basin gathers a vast network of waterways. The rainforest crosses Brazil's borders into neighboring countries.",
+      "view": {
+        "center": [
+          -3.2,
+          -60.0
+        ],
+        "span": 40
+      },
+      "camera_move": "travel_north",
+      "highlight": [
+        {
+          "country": "Brazil",
+          "color": "#2E9E5B",
+          "start": 0.5
+        }
+      ],
+      "labels": [
+        {
+          "text": "MANAUS",
+          "at": [
+            -3.1,
+            -60.0
+          ],
+          "style": "tag",
+          "start": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "map",
+      "transition": "dissolve",
+      "narration": "Near Manaus, the dark Negro meets the sandy Solimoes. Their differently colored waters run side by side before mixing downstream.",
+      "title": "TWO RIVERS MEET",
+      "view": {
+        "center": [
+          -3.15,
+          -59.9
+        ],
+        "span": 14
+      },
+      "camera_move": "push_in",
+      "highlight": [
+        {
+          "country": "Brazil",
+          "color": "#2E9E5B",
+          "start": 0.7
+        }
+      ],
+      "pulses": [
+        [
+          -3.15,
+          -59.9
+        ]
+      ],
+      "labels": [
+        {
+          "text": "MEETING OF THE WATERS",
+          "at": [
+            -3.15,
+            -59.9
+          ],
+          "style": "small",
+          "start": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "map",
+      "transition": "dissolve",
+      "narration": "Farther south, the Cerrado is a vast tropical savanna of grasslands, shrubs, and woodland, rich with distinctive wildlife and plants.",
+      "title": "THE CERRADO",
+      "view": {
+        "center": [
+          -15.0,
+          -52.0
+        ],
+        "span": 34
+      },
+      "camera_move": "travel_south",
+      "highlight": [
+        {
+          "country": "Brazil",
+          "color": "#2E9E5B",
+          "start": 0.5
+        }
+      ],
+      "labels": [
+        {
+          "text": "CENTRAL BRAZIL",
+          "at": [
+            -15.0,
+            -52.0
+          ],
+          "style": "tag",
+          "start": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "map",
+      "transition": "dissolve",
+      "narration": "Along the Atlantic, Sao Paulo is Brazil's largest city. Nearby Rio de Janeiro is framed by a harbor, steep mountains, and beaches.",
+      "title": "THE ATLANTIC CITIES",
+      "view": {
+        "center": [
+          -22.7,
+          -44.7
+        ],
+        "span": 23
+      },
+      "camera_move": "travel_east",
+      "highlight": [
+        {
+          "country": "Brazil",
+          "color": "#2E9E5B",
+          "start": 0.5
+        }
+      ],
+      "labels": [
+        {
+          "text": "SAO PAULO",
+          "at": [
+            -23.55,
+            -46.63
+          ],
+          "style": "tag",
+          "start": 0.8
+        },
+        {
+          "text": "RIO DE JANEIRO",
+          "at": [
+            -22.91,
+            -43.2
+          ],
+          "style": "small",
+          "start": 1.3
+        }
+      ]
+    },
+    {
+      "kind": "map",
+      "transition": "dissolve",
+      "narration": "From river networks to megacities, Brazil is not one landscape but many. Protecting its ecosystems as cities grow is a defining challenge.",
+      "title": "ONE COUNTRY. MANY WORLDS.",
+      "view": {
+        "fit": [
+          "Brazil"
+        ],
+        "margin": 1.7
+      },
+      "camera_move": "pull_out",
+      "highlight": [
+        {
+          "country": "Brazil",
+          "color": "#2E9E5B",
+          "start": 0.4
+        }
+      ]
+    }
+  ]
+}

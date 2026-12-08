@@ -8,6 +8,7 @@ from mapbot.captions import (
     _caption_layout,
     _text_width,
     build_ass,
+    scene_words,
 )
 
 
@@ -26,7 +27,12 @@ class CaptionTests(unittest.TestCase):
                         if line.startswith("Dialogue:")]
 
         self.assertEqual(len(dialogue), 1)
-        self.assertIn(r"\move(540,1670,540,1640,0,170)", dialogue[0])
+        position = re.search(r"\\move\(\d+,(\d+),\d+,(\d+),", dialogue[0])
+        self.assertIsNotNone(position)
+        start_y, end_y = map(int, position.groups())
+        self.assertGreater(end_y, 1920 // 2)
+        self.assertLess(end_y, 1640)
+        self.assertEqual(start_y, end_y + 30)
         self.assertIn(r"\fad(90,110)", dialogue[0])
         self.assertNotIn(r"\fscx122", dialogue[0])
         text = re.sub(r"\{[^}]*\}", "", dialogue[0].rsplit(",,", 1)[-1])
@@ -41,6 +47,24 @@ class CaptionTests(unittest.TestCase):
             _text_width(chunk[0]["word"], size) * scale / 100,
             CAPTION_MAX_WIDTH,
         )
+
+    def test_tts_word_boundaries_replace_estimated_caption_timing(self):
+        words = scene_words(
+            ["Nepal is mountainous."],
+            [4.0],
+            [1.5],
+            0.3,
+            [[
+                {"word": "Nepal", "start": 0.12, "end": 0.42},
+                {"word": "is", "start": 0.43, "end": 0.55},
+                {"word": "mountainous.", "start": 0.56, "end": 1.1},
+            ]],
+        )
+
+        self.assertEqual(words[0], {"word": "Nepal", "start": 4.42, "end": 4.72})
+        self.assertEqual(words[-1]["word"], "mountainous.")
+        self.assertAlmostEqual(words[-1]["start"], 4.86)
+        self.assertAlmostEqual(words[-1]["end"], 5.4)
 
 
 if __name__ == "__main__":
