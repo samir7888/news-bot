@@ -5,4 +5,3 @@ __pycache__/
 *.py[cod]
 work/*
 !work/.gitkeep
-music/*.mp3
