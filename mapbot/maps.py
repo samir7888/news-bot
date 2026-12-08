@@ -1,6 +1,8 @@
 """Animated map renderer (flat Mercator map + spinning globe) with highlights, labels, arrows,
 true-scale country overlays, measurements, stat cards, flags."""
 import math, os, re
+from pathlib import Path
+from .country_flag_renderer import FLAGS_DIR, load_flag_svg_image
 import numpy as np
 import skia
 from .geo.data import Geo, HighResGeo, WS, mercator, merc_point, haversine_km
@@ -177,6 +179,30 @@ def hexc(h, d=(229, 57, 53)):
         return d
 
 
+def _country_alpha2(country):
+    for key in ("ISO_A2_EH", "ISO_A2"):
+        code = str(country.props.get(key, "")).upper()
+        if re.fullmatch(r"[A-Z]{2}", code):
+            return code
+    return None
+
+
+def _draw_flag_fill(canvas, path, flag_image, alpha):
+    bounds = path.getBounds()
+    if bounds.isEmpty():
+        return
+    canvas.save()
+    canvas.clipPath(path, skia.ClipOp.kIntersect, True)
+    canvas.drawImageRect(
+        flag_image,
+        skia.Rect.MakeWH(flag_image.width(), flag_image.height()),
+        bounds,
+        skia.SamplingOptions(),
+        fillp(WHITE, alpha),
+    )
+    canvas.restore()
+
+
 def _camera_endpoint(cam, move):
     cx, cy, k = cam
     if move == "hold":
@@ -226,6 +252,7 @@ class MapRenderer:
         self._hgeo = None
         self._hires_now = False
         self._last_exit_cam = None   # camera position at end of previous map scene
+        self._flagged_country_codes = set()
         for c in self.geo.countries:
             x0, y0 = merc_point(c.bbox[3], c.bbox[0])
             x1, y1 = merc_point(c.bbox[1], c.bbox[2])
@@ -270,8 +297,17 @@ class MapRenderer:
         for h in sc.get("highlight", []):
             c = g.find(h.get("country"))
             if c:
+                alpha2 = _country_alpha2(c)
+                flag_image = None
+                if alpha2 and alpha2 not in self._flagged_country_codes:
+                    flag_path = FLAGS_DIR / f"{alpha2.lower()}.svg"
+                    self._flagged_country_codes.add(alpha2)
+                    if flag_path.is_file():
+                        flag_image = load_flag_svg_image(alpha2)
+                    else:
+                        print(f"[maps] local flag unavailable for {c.name} ({alpha2}); using color highlight")
                 r["hl"].append(dict(c=c, color=hexc(h.get("color")), start=float(h.get("start", 0.4)), reveal=h.get("reveal", "fade"),
-                                    label=h.get("label")))
+                                    label=h.get("label"), flag=flag_image))
         for l in sc.get("labels", []):
             pos = P(l.get("at"))
             if pos:
@@ -414,11 +450,13 @@ class MapRenderer:
         r = sc["_r"]
         a = r["cam0"]
         b = r["cam1"]
-        # Camera moves fast then settles.  It completes 95% of travel by 55% of
-        # scene duration, then holds steady so the viewer can read the map while
-        # the narration plays.  We use a smoothstep clamped to [0, TRAVEL_END].
+        # Camera moves fast then settles, leaving time to read the map.
         TRAVEL_END = 0.55           # fraction of scene at which camera stops
-        raw = ease(min(1.0, lt / max(0.1, D * TRAVEL_END)))
+        camera_start = max(0.0, min(float(sc.get("camera_start", 0.0)), max(0.0, D - 0.1)))
+        travel_duration = max(0.1, (D - camera_start) * TRAVEL_END)
+        raw = ease((lt - camera_start) / travel_duration)
+        if raw >= 1.0:
+            return b
         # Logarithmic zoom interpolation prevents the "zoom through the earth"
         # artifact when k changes by a large factor.
         k = math.exp(math.log(a[2]) + (math.log(b[2]) - math.log(a[2])) * raw)
@@ -526,7 +564,10 @@ class MapRenderer:
             a = 1.0
         for wdt, al in ((30, 28), (18, 48), (9, 80)):
             c.drawPath(path, strokep(col_, wdt / k, al * a * pulse))
-        c.drawPath(path, fillp(col_, 215 * a * pulse))
+        if h.get("flag") is not None:
+            _draw_flag_fill(c, path, h["flag"], 215 * a * pulse)
+        else:
+            c.drawPath(path, fillp(col_, 215 * a * pulse))
         c.drawPath(path, strokep((255, 255, 255), 2.6 / k, 210 * a))
         c.restore()
 
@@ -777,11 +818,6 @@ class MapRenderer:
             c.restore()
         if "merge" in r:
             self._merge_overlay(c, r["merge"], lt)
-        if sc.get("title"):
-            # Don't repeat the year as a large centred title when the year badge already shows it.
-            title_text = str(sc["title"]).strip()
-            if not (year_str and title_text == year_str):
-                self._title(c, title_text, lt)
         if sc.get("stat"):
             self._stat(c, sc["stat"], lt)
 
@@ -981,7 +1017,7 @@ class MapRenderer:
         c.drawCircle(cx, cy, R * 1.18, rad_paint(cx, cy, R * 1.18, [(70, 140, 255, 140), (70, 140, 255, 0)], [0.8, 1.0]))
         c.drawCircle(cx, cy, R, lin_paint(cx - R, cy - R, cx + R, cy + R, [(18, 70, 130), (8, 32, 80)]))
         pl0, lo0 = math.radians(lat0), math.radians(lon0)
-        hl = {h["country"].lower(): hexc(h.get("color")) for h in sc.get("highlight", []) if h.get("country")}
+        highlights = sc.get("_r", {}).get("hl", [])
 
         def proj(ring):
             lo, la = np.radians(ring[:, 0]), np.radians(ring[:, 1])
@@ -1016,8 +1052,7 @@ class MapRenderer:
                         cp.addPoly([(float(a), float(b)) for a, b in zip(X, Y)], True)
             if not anyvis:
                 continue
-            key = ct.name.lower()
-            hit = next((v for kname, v in hl.items() if g.find(kname) is ct), None)
+            hit = next((h for h in highlights if h["c"] is ct), None)
             if hit:
                 hlpaths.append((cp, hit))
                 hmarks.append((ct, hit))
@@ -1025,17 +1060,22 @@ class MapRenderer:
                 land.addPath(cp)
         c.drawPath(land, fillp((70, 128, 92)))
         c.drawPath(land, strokep((30, 60, 44), 1.4, 200))
-        for cp, hit in hlpaths:
+        for cp, highlight in hlpaths:
+            hit = highlight["color"]
             a = ease((lt - float(gl.get("hl_start", 0.8))) / 0.8)
             for w_, al in ((26, 40), (14, 70)):
                 c.drawPath(cp, strokep(hit, w_, al * a))
-            c.drawPath(cp, fillp(hit, 235 * a))
+            if highlight.get("flag") is not None:
+                _draw_flag_fill(c, cp, highlight["flag"], 235 * a)
+            else:
+                c.drawPath(cp, fillp(hit, 235 * a))
             c.drawPath(cp, strokep((255, 255, 255), 2.4, 220 * a))
         c.drawCircle(cx, cy, R, rad_paint(cx - R * 0.35, cy - R * 0.4, R * 1.5, [(255, 255, 255, 40), (0, 0, 0, 0), (0, 0, 20, 150)], [0, 0.5, 1]))
         c.restore()
 
         # A small pulsing marker makes a tiny state visible at globe scale.
-        for ct, hit in hmarks[:2]:
+        for ct, highlight in hmarks[:2]:
+            hit = highlight["color"]
             try:
                 lat_c, lon_c = ct.center
             except Exception:
@@ -1063,7 +1103,5 @@ class MapRenderer:
                 text(c, ln, lx, ly + j * lsize * 1.08, lsize, WHITE, align=align,
                      role="label", min_size=MIN_LABEL)
 
-        if sc.get("title"):
-            self._title(c, sc["title"], lt)
         if sc.get("stat"):
             self._stat(c, sc["stat"], lt)

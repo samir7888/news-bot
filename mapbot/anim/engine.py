@@ -84,7 +84,6 @@ class Stage:
         c.scale(z, z)
         c.translate(-cx, -cy)
         world.draw_back(c, lt, camx)
-        world.draw_objects(c, lt)
         items = []
         n = len(sc["actors"])
         for k, a in enumerate(sc["actors"]):

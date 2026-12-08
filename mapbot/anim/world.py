@@ -168,11 +168,11 @@ class World:
 
     def _draw_composition(self, c, t, layer="front"):
         """Detect the event type from the object list and draw that composition."""
-        types = {o["type"] for o in self.objects}
+        types = {o.get("type") for o in self.objects if isinstance(o, dict)}
         if not types:
             return
         # Signing / treaty scene
-        if "scroll" in types or "quill" in types or "table" in types:
+        if "scroll" in types or "quill" in types or "table" in types or "inkwell" in types:
             self._comp_signing(c, t, layer)
             return
         # Coronation
@@ -185,6 +185,8 @@ class World:
             return
         # Clock / calendar — just draw them centred on the ground
         for obj in self.objects:
+            if not isinstance(obj, dict):
+                continue
             age = t - float(obj.get("start", 0))
             if age < 0 or layer != "front":
                 continue
@@ -194,12 +196,14 @@ class World:
             enter = ease(age / 0.4)
             # Place each legacy object at a sensible fixed position
             positions = {
-                "clock":    (W * 0.72, GY - 180),
-                "calendar": (W * 0.72, GY - 160),
-                "compass":  (W * 0.65, GY - 140),
-                "train":    (W * 0.50, GY - 80),
+                "clock":    (W * 0.72, HZ - 150),
+                "calendar": (W * 0.30, HZ - 170),
+                "train":    (W * 0.50, GY - 105),
+                "candle":   (W * 0.72, GY - 100),
             }
-            px, py = positions.get(obj["type"], (W * 0.5, GY - 160))
+            if obj["type"] not in positions:
+                continue
+            px, py = positions[obj["type"]]
             c.save()
             c.translate(px, py + (1 - enter) * 40)
             c.scale(enter, enter)
@@ -214,7 +218,7 @@ class World:
     # Props sit on the table surface.
     # -----------------------------------------------------------------
     TABLE_H   = 310    # px above GY where table top surface sits
-    TABLE_W   = 520    # half-width of table top
+    TABLE_W   = 450    # half-width of table top
     TABLE_LEG = 260    # leg height below the top
 
     def _signing_table_top_y(self):
@@ -266,33 +270,30 @@ class World:
 
     def _draw_signing_props(self, c, t, cx, ty):
         """Scroll, quill, inkwell, candle — all anchored to the table surface."""
-        # Entrance animation: drop in from above
-        enter = ease(min(1.0, t / 0.6))
-        drop = (1 - enter) * 60
+        starts = {}
+        for obj in self.objects:
+            if isinstance(obj, dict):
+                starts.setdefault(obj.get("type"), []).append(float(obj.get("start", 0)))
 
-        # --- SCROLL (centre-left, flat on table) ---
-        scroll_start = next((o["start"] for o in self.objects if o["type"] == "scroll"), 0.3)
-        scroll_age = t - scroll_start
-        if scroll_age > 0:
-            self._draw_scroll_flat(c, cx - 80, ty - 10 + drop * ease(1 - min(1, scroll_age)), scroll_age)
+        def place(kind, x, y, draw):
+            for start in starts.get(kind, []):
+                age = t - start
+                if age < 0:
+                    continue
+                enter = ease(min(1.0, age / 0.4))
+                c.save()
+                c.translate(x, y + (1 - enter) * 40)
+                c.scale(enter, enter)
+                draw(c, age)
+                c.restore()
 
-        # --- QUILL (leaning on scroll, animated writing bob) ---
-        quill_start = next((o["start"] for o in self.objects if o["type"] == "quill"), 0.6)
-        quill_age = t - quill_start
-        if quill_age > 0:
-            self._draw_quill_prop(c, cx + 30, ty - 20 + drop * ease(1 - min(1, quill_age)), quill_age)
-
-        # --- INKWELL (left of scroll) ---
-        ink_start = next((o["start"] for o in self.objects if o["type"] == "inkwell"), 0.1)
-        ink_age = t - ink_start
-        if ink_age > 0:
-            self._draw_inkwell_prop(c, cx - 300, ty + 10 + drop * ease(1 - min(1, ink_age)), ink_age)
-
-        # --- CANDLE (right edge of table) ---
-        candle_start = next((o["start"] for o in self.objects if o["type"] == "candle"), 0.1)
-        candle_age = t - candle_start
-        if candle_age > 0:
-            self._draw_candle_prop(c, cx + 350, ty - 20 + drop * ease(1 - min(1, candle_age)), candle_age)
+        place("scroll", cx - 80, ty - 40, lambda canvas, age: self._draw_scroll_flat(canvas, 0, 0, age))
+        place("quill", cx + 30, ty - 95,
+              lambda canvas, age: self._draw_quill_prop(canvas, 0, 0, age))
+        place("inkwell", cx - 300, ty - 62,
+              lambda canvas, age: self._draw_inkwell_prop(canvas, 0, 0, age))
+        place("candle", cx + 350, ty - 135,
+              lambda canvas, age: self._draw_candle_prop(canvas, 0, 0, age))
 
     # --- individual prop drawers, all coords are ABSOLUTE pixels ---
 
@@ -380,36 +381,71 @@ class World:
     # -----------------------------------------------------------------
 
     def _comp_coronation(self, c, t, layer):
+        cx = W // 2
+        if layer == "back":
+            # A simple plinth gives the box and candles a clear ground anchor.
+            outlined(c, poly([(cx - 240, GY - 100), (cx + 240, GY - 100),
+                              (cx + 215, GY - 24), (cx - 215, GY - 24)]), (92, 54, 30), 7)
+            c.drawLine(cx - 220, GY - 96, cx + 220, GY - 96, strokep((178, 126, 62), 5))
+            return
         if layer != "front":
             return
-        cx = W // 2; ty = GY - self.TABLE_H
-        enter = ease(min(1.0, t / 0.7))
-        # Crown box centre-stage on a cushion
-        self._object_crown_box(c, t)   # keep existing crown_box draw
+        box = next((o for o in self.objects if isinstance(o, dict) and o.get("type") == "crown_box"), None)
+        if box:
+            age = t - float(box.get("start", 0))
+            if age >= 0:
+                enter = ease(min(1.0, age / 0.4))
+                c.save()
+                c.translate(cx, GY - 150 + (1 - enter) * 40)
+                c.scale(0.85 * enter, 0.85 * enter)
+                self._object_crown_box(c, age)
+                c.restore()
+        candles = [o for o in self.objects if isinstance(o, dict) and o.get("type") == "candle"]
+        for index, candle in enumerate(candles[:2]):
+            age = t - float(candle.get("start", 0))
+            if age < 0:
+                continue
+            enter = ease(min(1.0, age / 0.4))
+            x = cx + (-300 if index == 0 else 300)
+            c.save()
+            c.translate(x, GY - 85 + (1 - enter) * 40)
+            c.scale(0.85 * enter, 0.85 * enter)
+            self._object_candle(c, age)
+            c.restore()
 
     # -----------------------------------------------------------------
     # NAVIGATION COMPOSITION
     # -----------------------------------------------------------------
 
     def _comp_navigation(self, c, t, layer):
+        cx = W // 2; ty = self._signing_table_top_y()
+        if layer == "back":
+            self._draw_signing_legs(c, cx, ty)
+            return
+        if layer == "tabletop":
+            self._draw_signing_top(c, cx, ty)
+            return
         if layer != "front":
             return
-        cx = W // 2; ty = GY - 260
-        enter = ease(min(1.0, t / 0.7))
-        drop = (1 - enter) * 50
-        # Map scroll flat, slightly left of centre
-        map_age = t - next((o["start"] for o in self.objects if o["type"] == "map_scroll"), 0.2)
-        if map_age > 0:
-            self._draw_map_scroll(c, cx - 60, ty + drop, map_age)
-        # Compass to the right
-        comp_age = t - next((o["start"] for o in self.objects if o["type"] == "compass"), 0.5)
-        if comp_age > 0:
-            comp_enter = ease(min(1.0, comp_age / 0.4))
-            c.save()
-            c.translate(cx + 280, ty + drop + 30)
-            c.scale(comp_enter, comp_enter)
-            self._object_compass(c, comp_age)
-            c.restore()
+        for obj in self.objects:
+            if not isinstance(obj, dict):
+                continue
+            age = t - float(obj.get("start", 0))
+            if age < 0:
+                continue
+            enter = ease(min(1.0, age / 0.4))
+            if obj.get("type") == "map_scroll":
+                c.save()
+                c.translate(cx - 60, ty - 70 + (1 - enter) * 40)
+                c.scale(enter, enter)
+                self._draw_map_scroll(c, 0, 0, age)
+                c.restore()
+            elif obj.get("type") == "compass":
+                c.save()
+                c.translate(cx + 280, ty - 180 + (1 - enter) * 40)
+                c.scale(enter, enter)
+                self._object_compass(c, age)
+                c.restore()
 
     def _draw_map_scroll(self, c, x, y, t):
         """Unrolling map scroll at absolute position."""

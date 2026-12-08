@@ -34,9 +34,18 @@ def _t(sec):
     return f"{cs // 360000}:{(cs // 6000) % 60:02d}:{(cs // 100) % 60:02d}.{cs % 100:02d}"
 
 
-def scene_words(narrations, starts, durs, pre):
+def scene_words(narrations, starts, durs, pre, word_timings=None):
     words = []
-    for nar, st, d in zip(narrations, starts, durs):
+    for i, (nar, st, d) in enumerate(zip(narrations, starts, durs)):
+        boundaries = word_timings[i] if word_timings is not None and i < len(word_timings) else []
+        if boundaries:
+            for boundary in boundaries:
+                words.append({
+                    "word": boundary["word"],
+                    "start": st + pre + float(boundary["start"]),
+                    "end": st + pre + float(boundary["end"]),
+                })
+            continue
         toks = nar.split()
         total = sum(len(t) + 1.5 for t in toks) or 1
         t = st + pre
@@ -95,7 +104,7 @@ def _caption_layout(chunk):
     return size, scale_x
 
 
-def build_ass(words, path, pos=(540, 1640)):
+def build_ass(words, path, pos=(540, 1540)):
     lines = [HEADER.replace("{font}", FONT).replace("{size}", str(SIZE))]
     chunks = _chunks(words)
     for ci, chunk in enumerate(chunks):

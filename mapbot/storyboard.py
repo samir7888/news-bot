@@ -80,9 +80,9 @@ RULE A - PUPPET CHARACTERS (strict):
 - Add "story_event" (short concrete phrase, e.g. "1965 independence ceremony") and "story_people" (names from the notes, may be empty). If you cannot name a concrete event from the notes, do not use a story scene.
 
 SCENE KINDS
-1. "globe": spinning 3D globe, scene 1 only. Fields: "globe": {"from_lon","lon","lat"}, "highlight": [{"country","color"}], "title": hook (max 6 words), "visual_intent": "zoom_in".
+1. "globe": spinning 3D globe, scene 1 only. Fields: "globe": {"from_lon","lon","lat"}, "highlight": [{"country","color"}], "visual_intent": "zoom_in". Do not add a scene title; map and globe title overlays are omitted.
 2. "map": flat animated map. Most beats. Add "camera_move": one of %CAMERA_MOVES%; never "hold"; use "view_end" for a destination.
-3. "story": 1-2 puppet actors on a painted event background. Fields: "bg": {"type": one of %TYPES%, "time": dawn|day|dusk|night, "mood": one of %MOODS%}, "actors": 1-2 of {"id","x","facing","action","emotion"}, "objects": up to 4 of {"type": one of %OBJECTS%, "x": 0-1, "y": 0-1, "scale": 0.4-1.0, "start": seconds}, "effects", "camera", "focus", "shake", "story_event", "story_people". ALWAYS include context-appropriate objects: a signing/treaty scene needs table+scroll+quill+candle+inkwell; a coronation needs crown_box+candles; a voyage needs map_scroll+compass. Use action "sign" for signing/writing, "present" for speeches, "kneel" for coronations.
+3. "story": 1-2 puppet actors on a painted event background. Fields: "bg": {"type": one of %TYPES%, "time": dawn|day|dusk|night, "mood": one of %MOODS%}, "actors": 1-2 of {"id","x","facing","action","emotion"}, "objects": up to 4 of {"type": one of %OBJECTS%, "start": seconds}. Object size and placement are fixed by the scene composition; never provide object coordinates or scale. Include only props that clearly fit the event, and leave the list empty when an appropriate composition is not available. Signing needs table+scroll+quill+candle+inkwell; coronation needs crown_box+candles; voyage needs map_scroll+compass. Use action "sign" for signing/writing, "present" for speeches, "kneel" for coronations.
 4. "chart": a full-screen verified chart. Fields: "chart": {"type": one of %CHART_TYPES%, "title": max 7 words, "unit": "US$"|"%"|"people"|"years", "data": [{"label","value","flag","color"}], "start": seconds, "source": "World Bank, YEAR"|"Research notes, YEAR", "indicator": optional World Bank code/name, "iso": optional ISO3, "year_from": optional, "year_to": optional}.
    - If you set "indicator" and "iso", the renderer fetches the REAL World Bank series and replaces the values. Set every value to 0 - do NOT invent numbers.
    - For a ranking of countries, set "indicator" and give each data item a "flag" ISO3 code; values are replaced with real latest values.
@@ -90,24 +90,24 @@ SCENE KINDS
    - Use "line" for change over time, "bar" for a few categories, "ranking" for top/lowest, "donut" only when the notes give shares that sum to about 100, "counter" for one headline number.
    - Add a short source line with a year. If you cannot ground the numbers, use a map instead.
 5. "timeline": "timeline": {"title","events": [{"year","label"}], "source"}. 4-7 events, all years from the notes; the strip fills as time advances.
-6. "merge_split": "merge_split": {"regions": [country, country], "mode": "merge"|"split", "year", "label"}. Use for mergers, independence, joining/leaving.
+6. "merge_split": "merge_split": {"regions": [country, country], "mode": "merge"|"split", "year", "label", "start", optional "cue"}. Use for mergers, independence, joining/leaving.
 7. "flag_compare": "flag_compare": {"title","items": [{"label","flag": ISO3, "value": optional}], "layout": "row"|"vs"}.
-8. "size_compare": "size_compare": {"country": name, "at": country or city, "rotate": degrees, "label"}. Add the true-scale shape over a well-known place.
+8. "size_compare": "size_compare": {"country": name, "at": country or city, "rotate": degrees, "label", optional "start" and "cue"}. Add the true-scale shape over a well-known place.
 
-MAP SCENE FIELDS (all optional except view; every element has "start" = seconds after the scene begins, 0-5, stagger them along the narration):
+MAP SCENE FIELDS (all optional except view; every timed element has "start" = seconds after the scene begins, 0-5. You may instead add "cue" with an exact spoken word or short phrase from that scene's narration; the renderer will time the reveal to the TTS word boundary. Add "camera_cue" to begin a camera move on an exact spoken word or phrase. Prefer cues for important reveals and camera moves.):
 - "style": modern (default) | dark (modern politics/conflict) | parchment (anything before 1800; add "year").
 - "view": ONE of {"fit": [country names], "margin": 1.3-2.0} | {"fit_points": [place, place], "margin": 1.5} | {"center": place, "span": degrees of latitude visible: world 140, continent 80-120, region 25-60, country 8-22, city 1-4}. Add "view_end" to move toward a destination.
 - CAMERA TRAVEL RULE: whenever the narration moves from one country (or region) to another, you MUST set "view_end" to the destination so the camera visibly travels there. Set "view" to the origin and "view_end" to the destination. Use "camera_move": "push_in" when zooming into a city, "pull_out" when zooming back to a wider area, "travel_east"/"travel_west"/"travel_north"/"travel_south" only when no "view_end" is provided. Prefer "view_end" over "camera_move" whenever the destination differs from the origin.
-- "highlight": [{"country","color","start","reveal":"fade"|"wipe_ns"}]. Colours #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow.
+- "highlight": [{"country","color","start","reveal":"fade"|"wipe_ns"}]. A country's first highlight is filled with its local SVG flag; later highlights use the selected colour. Colours #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow.
 - "labels": [{"text": max 5 words, "at": place, "style": pill|tag|small|title|number, "flag": optional country name, "start": s}] (max 6). Text is auto-fitted and never clipped; keep it short.
 - "arrows": [{"from","to","color","start","curve","value": optional trade volume}] (max 5). Width grows with "value".
 - "measure": [{"from","to","start"}] - engine computes the exact distance.
-- "compare": {"country","at","rotate","start"} for true-scale shapes.
+- "compare": {"country","at","rotate","start","cue": optional spoken phrase} for true-scale shapes.
 - "features": any of andes, himalayas, alps, rockies, urals, caucasus, atlas, nile, amazon, ganges, indus, danube, mississippi, yangtze, silk road.
 - "routes": [{"points":[place,place,...],"color","start","icon":"ship"|"plane","value": optional}] animated trade/voyage route with a moving ship or plane.
 - "pulses": [place,...] pulsing city/event dots.
 - "stat": {"value":"4,270 km","label":"max 4 words","sub":"optional short line","start":s,"pos":"top"|"bottom"} (2-4 per video).
-- "year": "1541" badge (small top-left pill). "title": big text at the top, max 8 words. NEVER set "title" to the same value as "year"; use one or the other, not both.
+- "year": "1541" badge (small top-left pill). Do not set a scene-level "title" for map or globe scenes; use concise map labels instead.
 - "transition": entering this scene: one of %TRANS%.
 A "place" is a country name, a city from this list, or [lat, lon]: %CITIES%.
 
@@ -139,6 +139,11 @@ def _clean_text(s):
     s = s.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     s = s.replace("\u2013", "-").replace("\u2014", "-")
     return re.sub(r"\s+", " ", s).strip()
+
+
+def _cue(item):
+    cue = _clean_text(item.get("cue", ""))[:64]
+    return {"cue": cue} if cue else {}
 
 
 def _num(v, d, lo, hi):
@@ -380,7 +385,7 @@ def _map_scene(g, s, i, intent=None):
     out["visual_intent"] = intent or (s.get("visual_intent") if s.get("visual_intent") in INTENTS else "map_story")
     out["camera_move"] = s.get("camera_move") if s.get("camera_move") in CAMERA_MOVES else "drift"
     out["highlight"] = [{"country": c.name, "color": h.get("color", "#E53935"), "start": _num(h.get("start"), 0.4 + 0.15 * k, 0, 6),
-                         "reveal": "wipe_ns" if h.get("reveal") == "wipe_ns" else "fade"}
+                         "reveal": "wipe_ns" if h.get("reveal") == "wipe_ns" else "fade", **_cue(h)}
                         for k, h in enumerate(s.get("highlight") or []) if isinstance(h, dict) and (c := g.find(h.get("country")))][:14]
     labels = []
     for l in (s.get("labels") or []):
@@ -390,21 +395,23 @@ def _map_scene(g, s, i, intent=None):
         if not txt or len(txt) > 64:          # instructions say max 5 words; drop instead of clipping
             continue
         labels.append({"text": txt, "at": l.get("at"), "style": l.get("style") if l.get("style") in LABEL_STYLES else "pill",
-                       "flag": l.get("flag"), "start": _num(l.get("start"), 0.6, 0, 6)})
+                       "flag": l.get("flag"), "start": _num(l.get("start"), 0.6, 0, 6), **_cue(l)})
     out["labels"] = labels[:6]
     out["arrows"] = [{"from": a.get("from"), "to": a.get("to"), "color": a.get("color", "#FFFFFF"),
                       "start": _num(a.get("start"), 0.6, 0, 6), "curve": _num(a.get("curve"), 0.0, -0.4, 0.4),
-                      "value": _num(a.get("value"), 0, 0, 1e12)}
+                      "value": _num(a.get("value"), 0, 0, 1e12), **_cue(a)}
                      for a in (s.get("arrows") or []) if isinstance(a, dict) and P(a.get("from")) and P(a.get("to"))][:5]
-    out["measure"] = [{"from": m.get("from"), "to": m.get("to"), "start": _num(m.get("start"), 1.0, 0, 6)}
+    out["measure"] = [{"from": m.get("from"), "to": m.get("to"), "start": _num(m.get("start"), 1.0, 0, 6), **_cue(m)}
                       for m in (s.get("measure") or []) if isinstance(m, dict) and P(m.get("from")) and P(m.get("to"))][:2]
     cm = s.get("compare")
     if isinstance(cm, dict) and g.find(cm.get("country")) and P(cm.get("at")):
         out["compare"] = {"country": g.find(cm["country"]).name, "at": cm.get("at"),
-                          "rotate": _num(cm.get("rotate"), 90, -360, 360), "start": _num(cm.get("start"), 0.4, 0, 6)}
+                          "rotate": _num(cm.get("rotate"), 90, -360, 360),
+                          "start": _num(cm.get("start"), 0.4, 0, 6), **_cue(cm)}
     out["features"] = [f.lower() for f in (s.get("features") or []) if isinstance(f, str) and f.lower() in places.FEATURES][:3]
     out["routes"] = [{"points": r.get("points"), "color": r.get("color", "#FFFFFF"), "start": _num(r.get("start"), 0.4, 0, 6),
-                      "icon": "plane" if r.get("icon") == "plane" else "ship", "value": _num(r.get("value"), 0, 0, 1e12)}
+                      "icon": "plane" if r.get("icon") == "plane" else "ship", "value": _num(r.get("value"), 0, 0, 1e12),
+                      **_cue(r)}
                      for r in (s.get("routes") or []) if isinstance(r, dict) and isinstance(r.get("points"), list)
                      and len(r["points"]) >= 2 and all(P(p) for p in r["points"])][:2]
     out["pulses"] = [p for p in (s.get("pulses") or []) if P(p)][:4]
@@ -412,7 +419,8 @@ def _map_scene(g, s, i, intent=None):
     if isinstance(st, dict) and st.get("value"):
         lab = " ".join(_clean_text(st.get("label", "")).split()[:4])
         out["stat"] = {"value": _clean_text(st["value"])[:26], "label": lab, "sub": _clean_text(st.get("sub", ""))[:64],
-                       "start": _num(st.get("start"), 0.8, 0, 6), "pos": "bottom" if st.get("pos") == "bottom" else "top"}
+                       "start": _num(st.get("start"), 0.8, 0, 6), "pos": "bottom" if st.get("pos") == "bottom" else "top",
+                       **_cue(st)}
     if s.get("year"):
         out["year"] = _clean_text(s["year"])[:12]
     if s.get("title"):
@@ -454,11 +462,13 @@ def _merge_scene(g, s, narration):
         colors[c.name] = palette[i % len(palette)]
     out = {"kind": "merge_split", "visual_intent": "merge_split", "style": s.get("style") if s.get("style") in STYLES else "modern",
            "camera_move": s.get("camera_move") if s.get("camera_move") in CAMERA_MOVES else "push_in",
-           "highlight": [{"country": c.name, "color": colors[c.name], "start": 0.4 + 0.2 * i, "reveal": "wipe_ns"}
+           "highlight": [{"country": c.name, "color": colors[c.name], "start": 0.4 + 0.2 * i, "reveal": "wipe_ns",
+                          **_cue(ms)}
                          for i, c in enumerate(regions[:4])],
            "merge_split": {"regions": [c.name for c in regions[:4]], "mode": mode,
                            "year": _clean_text(ms.get("year", ""))[:12],
-                           "label": _clean_text(ms.get("label", ""))[:60], "colors": colors},
+                           "label": _clean_text(ms.get("label", ""))[:60], "colors": colors,
+                           "start": _num(ms.get("start"), 0.4, 0, 6), **_cue(ms)},
            "labels": [], "view": _view(g, s.get("view")) or {"fit": [c.name for c in regions[:4]], "margin": 1.35},
            "view_end": _view(g, s.get("view_end")),
            "year": _clean_text(ms.get("year", s.get("year", "")))[:12] or None,
@@ -523,8 +533,10 @@ def _size_scene(g, s):
     out = {"kind": "size_compare", "visual_intent": "size_compare", "style": s.get("style") if s.get("style") in STYLES else "modern",
            "camera_move": "push_in", "highlight": [],
            "compare": {"country": c.name, "at": [at[0], at[1]], "rotate": _num(cm.get("rotate"), 90, -360, 360),
-                       "start": 0.5, "color": cm.get("color", "#E53935")},
-           "labels": [{"text": label, "at": [at[0], at[1]], "style": "tag", "start": 0.9}],
+                       "start": _num(cm.get("start"), 0.5, 0, 6), "color": cm.get("color", "#E53935"),
+                       **_cue(cm)},
+           "labels": [{"text": label, "at": [at[0], at[1]], "style": "tag",
+                       "start": _num(cm.get("start"), 0.9, 0, 6), **_cue(cm)}],
            "pulses": [[at[0], at[1]]],
            "view": _view(g, s.get("view")) or {"center": [at[0], at[1]], "span": span},
            "view_end": _view(g, s.get("view_end")),
@@ -538,59 +550,52 @@ def _size_scene(g, s):
 
 
 def _story_objects(event, existing):
-    """Return a list of scene objects inferred from the event description.
-
-    Objects derived from keywords fill in what the LLM left blank.
-    Existing objects from the LLM are kept and merged (no duplicates).
-    """
+    """Keep event-appropriate props and fill in the fixed scene composition."""
     ev = (event or "").lower()
     inferred = []
 
     # Signing / treaty events
     if re.search(r"sign|treaty|agreement|charter|declar", ev):
         inferred = [
-            # Table: centred, sits at waist height (GY=1400, table top ~y=0.615)
-            # scale=1.0 on a table drawn ±240px wide → 480px ≈ 44% of W  ✓
-            {"type": "table",   "x": 0.50, "y": 0.615, "scale": 0.90, "start": 0.0},
-            # Scroll flat on the table: same x, slightly above table centre
-            {"type": "scroll",  "x": 0.46, "y": 0.605, "scale": 0.28, "start": 0.2},
-            # Quill leaning over scroll, right of centre
-            {"type": "quill",   "x": 0.56, "y": 0.590, "scale": 0.22, "start": 0.5},
-            # Candle on the right end of the table
-            {"type": "candle",  "x": 0.68, "y": 0.600, "scale": 0.20, "start": 0.1},
-            # Inkwell left of scroll
-            {"type": "inkwell", "x": 0.38, "y": 0.608, "scale": 0.18, "start": 0.1},
+            {"type": "table",   "start": 0.0},
+            {"type": "scroll",  "start": 0.2},
+            {"type": "quill",   "start": 0.5},
+            {"type": "candle",  "start": 0.1},
+            {"type": "inkwell", "start": 0.1},
         ]
     # Coronation / crowning
     elif re.search(r"coronation|crown|throne|enthron", ev):
         inferred = [
-            {"type": "crown_box", "x": 0.50, "y": 0.615, "scale": 0.30, "start": 0.3},
-            {"type": "candle",    "x": 0.34, "y": 0.605, "scale": 0.20, "start": 0.1},
-            {"type": "candle",    "x": 0.66, "y": 0.605, "scale": 0.20, "start": 0.1},
+            {"type": "crown_box", "start": 0.3},
+            {"type": "candle",    "start": 0.1},
+            {"type": "candle",    "start": 0.1},
         ]
     # Map / voyage / expedition
     elif re.search(r"voyage|sail|map|chart|navigat|explor|land", ev):
         inferred = [
-            {"type": "map_scroll", "x": 0.48, "y": 0.605, "scale": 0.26, "start": 0.2},
-            {"type": "compass",    "x": 0.65, "y": 0.600, "scale": 0.18, "start": 0.4},
+            {"type": "map_scroll", "start": 0.2},
+            {"type": "compass",    "start": 0.4},
         ]
-    # Battle / surrender
-    elif re.search(r"battle|surrender|attack|defeat|war|invad", ev):
-        inferred = [
-            {"type": "scroll", "x": 0.50, "y": 0.605, "scale": 0.24, "start": 0.6},
-        ]
-    # Speech / announcement
-    elif re.search(r"speech|declar|announc|elected|proclam", ev):
-        inferred = [
-            {"type": "scroll",  "x": 0.50, "y": 0.600, "scale": 0.24, "start": 0.3},
-            {"type": "candle",  "x": 0.68, "y": 0.600, "scale": 0.20, "start": 0.1},
-        ]
+    elif re.search(r"\b(train|railway|railroad|locomotive)\b", ev):
+        inferred = [{"type": "train", "start": 0.2}]
+    elif re.search(r"\b(clock|timepiece)\b", ev):
+        inferred = [{"type": "clock", "start": 0.2}]
+    elif re.search(r"\b(calendar|date)\b", ev):
+        inferred = [{"type": "calendar", "start": 0.2}]
 
-    # Merge: keep all existing types, add inferred ones that aren't already present
-    existing_types = {o["type"] for o in existing}
+    # Keep only props matching the event, then add any missing composition props.
+    existing_counts = {}
+    for obj in existing:
+        existing_counts[obj["type"]] = existing_counts.get(obj["type"], 0) + 1
+    allowed_types = {obj["type"] for obj in inferred}
+    existing = [obj for obj in existing if obj["type"] in allowed_types]
+    existing_counts = {}
+    for obj in existing:
+        existing_counts[obj["type"]] = existing_counts.get(obj["type"], 0) + 1
     for obj in inferred:
-        if obj["type"] not in existing_types:
+        if existing_counts.get(obj["type"], 0) < sum(item["type"] == obj["type"] for item in inferred):
             existing.append(obj)
+            existing_counts[obj["type"]] = existing_counts.get(obj["type"], 0) + 1
     return existing[:6]
 
 
@@ -638,10 +643,7 @@ def _story_scene(g, s, i, valid, bg_type, people):
     objects = []
     for obj in (s.get("objects") or [])[:4]:
         if isinstance(obj, dict) and obj.get("type") in OBJECTS:
-            objects.append({"type": obj["type"], "x": _num(obj.get("x"), 0.5, 0.1, 0.9),
-                            "y": _num(obj.get("y"), 0.72, 0.15, 0.85),
-                            "scale": _num(obj.get("scale"), 0.65, 0.35, 1.0),
-                            "start": _num(obj.get("start"), 0.0, 0, 6)})
+            objects.append({"type": obj["type"], "start": _num(obj.get("start"), 0.0, 0, 6)})
     objects = _story_objects(event, objects)
     return {"kind": "story", "visual_intent": "story",
             "bg": {"type": bg_type if bg_type in TYPES else (bg.get("type") if bg.get("type") in TYPES else "palace"),
@@ -815,18 +817,41 @@ def _validate(d, topic="", notes=""):
 def _finish_scene(sc, s, i, nar):
     sc["narration"] = nar
     sc["transition"] = s.get("transition") if s.get("transition") in TRANS else "dissolve"
+    if sc["kind"] in ("map", "merge_split", "size_compare"):
+        camera_cue = _clean_text(s.get("camera_cue", ""))[:64]
+        if camera_cue:
+            sc["camera_cue"] = camera_cue
     if sc["kind"] != "story":
         sc.setdefault("visual_intent", s.get("visual_intent") if s.get("visual_intent") in INTENTS else "map_story")
     return sc
 
 
 # --------------------------------------------------------------------------- timing
-def align_animation_timing(scenes, voice_durations):
+def _cue_start(cue, word_timings):
+    wanted = re.findall(r"[\w]+(?:['’][\w]+)*", str(cue).casefold())
+    if not wanted:
+        return None
+    spoken = []
+    for boundary in word_timings:
+        tokens = re.findall(r"[\w]+(?:['’][\w]+)*", str(boundary["word"]).casefold())
+        spoken.extend((token, float(boundary["start"])) for token in tokens)
+    for i in range(len(spoken) - len(wanted) + 1):
+        if [token for token, _ in spoken[i:i + len(wanted)]] == wanted:
+            return spoken[i][1]
+    return None
+
+
+def align_animation_timing(scenes, voice_durations, word_timings=None, pre_roll=0.0):
     """Keep timed reveals inside their scene's spoken line, with time left to read."""
     if len(scenes) != len(voice_durations):
         raise ValueError("scene and voice-duration counts do not match")
+    if word_timings is not None and len(scenes) != len(word_timings):
+        raise ValueError("scene and word-timing counts do not match")
+    pre_roll = float(pre_roll)
+    if not math.isfinite(pre_roll) or pre_roll < 0:
+        raise ValueError(f"invalid pre-roll: {pre_roll!r}")
     timed_fields = ("highlight", "labels", "arrows", "measure", "routes", "objects", "pulses")
-    for scene, duration in zip(scenes, voice_durations):
+    for index, (scene, duration) in enumerate(zip(scenes, voice_durations)):
         try:
             duration = float(duration)
         except (TypeError, ValueError) as exc:
@@ -834,15 +859,42 @@ def align_animation_timing(scenes, voice_durations):
         if not math.isfinite(duration) or duration < 0:
             raise ValueError(f"invalid voice duration: {duration!r}")
         latest_start = max(0.0, duration - min(0.8, duration * 0.25))
+        latest_scene_start = pre_roll + latest_start
+        boundaries = word_timings[index] if word_timings is not None else []
         for field in timed_fields:
             elements = scene.get(field) or []
             if isinstance(elements, list):
                 for element in elements:
-                    if isinstance(element, dict) and "start" in element:
+                    if not isinstance(element, dict):
+                        continue
+                    cue = element.get("cue")
+                    if cue:
+                        cue_time = _cue_start(cue, boundaries)
+                        if cue_time is not None:
+                            element["start"] = min(cue_time + pre_roll, latest_scene_start)
+                            continue
+                        print(f"[timing] scene {index + 1}: cue {cue!r} not found; keeping planned start")
+                    if "start" in element:
                         element["start"] = min(max(0.0, float(element["start"])), latest_start)
         for element in (scene.get("compare"), scene.get("stat"), scene.get("chart"), scene.get("timeline"), scene.get("merge_split")):
-            if isinstance(element, dict) and "start" in element:
+            if not isinstance(element, dict):
+                continue
+            cue = element.get("cue")
+            if cue:
+                cue_time = _cue_start(cue, boundaries)
+                if cue_time is not None:
+                    element["start"] = min(cue_time + pre_roll, latest_scene_start)
+                    continue
+                print(f"[timing] scene {index + 1}: cue {cue!r} not found; keeping planned start")
+            if "start" in element:
                 element["start"] = min(max(0.0, float(element["start"])), latest_start)
+        camera_cue = scene.get("camera_cue")
+        if camera_cue:
+            cue_time = _cue_start(camera_cue, boundaries)
+            if cue_time is not None:
+                scene["camera_start"] = min(cue_time + pre_roll, latest_scene_start)
+            else:
+                print(f"[timing] scene {index + 1}: camera cue {camera_cue!r} not found; using scene-start motion")
         globe = scene.get("globe")
         if isinstance(globe, dict) and "hl_start" in globe:
             globe["hl_start"] = min(max(0.0, float(globe["hl_start"])), latest_start)

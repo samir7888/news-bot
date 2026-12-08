@@ -15,6 +15,8 @@ import base64
 import hashlib
 import io
 import os
+import re
+import tempfile
 import textwrap
 
 import requests
@@ -362,7 +364,13 @@ def _gemini_text(prompt: str) -> str:
     raise RuntimeError("All Gemini text models failed")
 
 
-def _build_image_prompt(title: str, thumb_text: str, subtitle: str) -> str:
+def _build_image_prompt(title: str, thumb_text: str, subtitle: str,
+                        country_name: str | None = None) -> str:
+    country_direction = (
+        f"- Include a geographically recognizable map of {country_name}, with its national flag "
+        "shown inside the country's outline. Use the correct flag design and no unrelated flags."
+        if country_name else ""
+    )
     system = textwrap.dedent(f"""\
         You are a professional YouTube thumbnail art director. Write ONE short image-generation
         prompt (max 120 words) for a dramatic, cinematic background image for a YouTube Shorts
@@ -374,6 +382,7 @@ def _build_image_prompt(title: str, thumb_text: str, subtitle: str) -> str:
         - Ultra-vivid, high contrast, cinematic lighting. Rich colours that pop on mobile.
         - DO NOT include any text or typography in the image itself.
         - Focus on the most emotionally or visually striking single scene that represents the topic.
+        {country_direction}
         - End with: "No text, no typography, photorealistic cinematic, 9:16 portrait."
         Return only the prompt text, nothing else.
     """)
@@ -421,8 +430,58 @@ WHITE = (255, 255, 255)
 DARK = (8, 10, 22)
 
 
+def _make_country_map_badge(country_code: str) -> Image.Image:
+    from .country_flag_renderer import generate_country_flag_map
+
+    with tempfile.TemporaryDirectory(prefix="mapbot-thumbnail-map-") as temp_dir:
+        image_path = os.path.join(temp_dir, "country-map.png")
+        generate_country_flag_map(
+            country_code,
+            image_path,
+            width=640,
+            height=900,
+            background_map=True,
+        )
+        with Image.open(image_path) as country_map:
+            return country_map.convert("RGBA")
+
+
+def _place_country_map(canvas: Image.Image, country_map: Image.Image) -> None:
+    card_w, card_h = 500, 660
+    x, y = (TW - card_w) // 2, 830
+    panel = Image.new("RGBA", (card_w, card_h), (*DARK, 245))
+    map_image = ImageOps.fit(
+        country_map.convert("RGB"),
+        (card_w - 32, card_h - 32),
+        method=Image.LANCZOS,
+    ).convert("RGBA")
+    map_mask = Image.new("L", map_image.size, 0)
+    ImageDraw.Draw(map_mask).rounded_rectangle(
+        (0, 0, map_image.width - 1, map_image.height - 1),
+        radius=22,
+        fill=255,
+    )
+    map_image.putalpha(map_mask)
+    panel.alpha_composite(map_image, (16, 16))
+
+    shadow = Image.new("RGBA", (card_w + 32, card_h + 32), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (16, 16, card_w + 16, card_h + 16),
+        radius=34,
+        fill=(0, 0, 0, 190),
+    )
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(12)), (x - 16, y - 4))
+    canvas.alpha_composite(panel, (x, y))
+    ImageDraw.Draw(canvas).rounded_rectangle(
+        (x, y, x + card_w, y + card_h),
+        radius=30,
+        outline=(*GOLD, 235),
+        width=5,
+    )
+
+
 def _composite(bg: Image.Image, hook: str, subtitle: str | None,
-               seed: int = 0) -> Image.Image:
+               seed: int = 0, country_map: Image.Image | None = None) -> Image.Image:
     canvas = ImageOps.fit(bg, (TW, TH), method=Image.LANCZOS).convert("RGBA")
 
     # Light darkening only — keep the background visible
@@ -430,6 +489,9 @@ def _composite(bg: Image.Image, hook: str, subtitle: str | None,
 
     # Narrow dark band only at the very top so text is readable
     canvas = _vertical_shade(canvas, 0, 580, 200, 0, power=2.0)
+
+    if country_map is not None:
+        _place_country_map(canvas, country_map)
 
     d = ImageDraw.Draw(canvas)
 
@@ -492,7 +554,8 @@ def _composite(bg: Image.Image, hook: str, subtitle: str | None,
 # ── Public API ───────────────────────────────────────────────────────────────
 
 def make(image_path: str, text: str, out_path: str,
-         subtitle: str | None = None, title: str = "") -> None:
+         subtitle: str | None = None, title: str = "",
+         country_code: str | None = None) -> None:
     """Generate a YouTube Shorts thumbnail.
 
     Tries Gemini image generation first. Falls back to a PIL-generated
@@ -505,10 +568,20 @@ def make(image_path: str, text: str, out_path: str,
         out_path: Where to save the JPEG thumbnail.
         subtitle: Optional short subtitle shown in a pill.
         title: Full video title used to prompt Gemini.
+        country_code: ISO alpha-2 code for the main country, if known.
     """
     hook = str(text).strip()
     sub = str(subtitle).strip() if subtitle else ""
     video_title = title.strip() or hook
+    from .country_flag_renderer import country_code_from_text, country_name_for_code
+
+    if country_code is None:
+        country_code = country_code_from_text(f"{video_title} {hook} {sub}")
+    else:
+        country_code = str(country_code).strip().upper()
+        if not re.fullmatch(r"[A-Z]{2}", country_code):
+            raise ValueError("country_code must be a two-letter ISO 3166-1 alpha-2 code.")
+    country_name = country_name_for_code(country_code) if country_code else None
 
     # Seed palette from topic so each video gets a different colour scheme
     seed = int(hashlib.md5(video_title.encode()).hexdigest(), 16) % 5
@@ -517,7 +590,7 @@ def make(image_path: str, text: str, out_path: str,
 
     # ── Try Gemini image generation ──────────────────────────────────────────
     try:
-        image_prompt = _build_image_prompt(video_title, hook, sub)
+        image_prompt = _build_image_prompt(video_title, hook, sub, country_name)
         print(f"[thumb] Image prompt: {image_prompt[:100]}…")
         bg = _gemini_generate_image(image_prompt)
     except Exception as e:
@@ -528,6 +601,7 @@ def make(image_path: str, text: str, out_path: str,
         print(f"[thumb] Building PIL background (palette {seed})")
         bg = _make_pil_background(seed=seed)
 
-    result = _composite(bg, hook, sub or None, seed=seed)
+    country_map = _make_country_map_badge(country_code) if country_code else None
+    result = _composite(bg, hook, sub or None, seed=seed, country_map=country_map)
     result.save(out_path, "JPEG", quality=92)
-    print(f"[thumb] Saved → {out_path}")
+    print(f"[thumb] Saved: {out_path}")

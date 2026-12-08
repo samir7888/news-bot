@@ -26,6 +26,22 @@ def _hero_subtitle(scene):
     return ch.get("title") or scene.get("title") or ""
 
 
+def _thumbnail_country_code(storyboard_data):
+    from .country_flag_renderer import country_code_from_text
+
+    context = [str(storyboard_data.get("title", ""))]
+    for scene in storyboard_data.get("scenes", []):
+        if not isinstance(scene, dict):
+            continue
+        context.extend(str(scene.get(field, "")) for field in ("title", "narration"))
+        context.extend(
+            str(highlight.get("country", ""))
+            for highlight in scene.get("highlight", [])
+            if isinstance(highlight, dict)
+        )
+    return country_code_from_text(" ".join(context))
+
+
 def load_storyboard():
     """Either reuse a validated storyboard JSON or generate a fresh one."""
     path = os.environ.get("STORYBOARD_JSON")
@@ -59,15 +75,18 @@ def main():
     storyboard_path.write_text(json.dumps(sb, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[json]    {storyboard_path}")
 
-    auds = voice.synthesize_scenes([s["narration"] for s in scenes], str(work / "aud"))
-    storyboard.align_animation_timing(scenes, [voice.duration(path) for path in auds])
+    auds, word_timings = voice.synthesize_scenes_with_boundaries(
+        [s["narration"] for s in scenes], str(work / "aud"))
+    storyboard.align_animation_timing(
+        scenes, [voice.duration(path) for path in auds], word_timings, render.audio.PRE)
     stage = Stage(sb["characters"], scenes)
 
     durs, seg, starts, D, total = render.timeline(auds)
     ass = None
     if CAPTIONS:
         ass = (work / "captions.ass").as_posix()
-        captions.build_ass(captions.scene_words([s["narration"] for s in scenes], starts, durs, render.audio.PRE), ass)
+        captions.build_ass(captions.scene_words(
+            [s["narration"] for s in scenes], starts, durs, render.audio.PRE, word_timings), ass)
 
     final = str(work / "final.mp4")
     total, _ = render.render(stage, auds, scenes, final, ass_path=ass, workdir=str(work / "tmp"))
@@ -80,7 +99,8 @@ def main():
     thumb = str(work / "thumb.jpg")
     thumbnail.make(hero, sb["thumb_text"], thumb,
                    subtitle=_hero_subtitle(scenes[hero_i]),
-                   title=sb.get("title", ""))
+                   title=sb.get("title", ""),
+                   country_code=_thumbnail_country_code(sb))
     print(f"[thumb]   scene {hero_i + 1} ({scenes[hero_i].get('kind')}) -> {thumb}")
 
     if srcs:
