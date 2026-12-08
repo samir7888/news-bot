@@ -1,5 +1,6 @@
 """Audio: voice track assembly, procedural SFX, and music mix with ducking."""
-import glob, math, os, random, subprocess, wave
+import math, os, random, subprocess, wave
+from pathlib import Path
 from .voice import duration
 
 PRE, POST = 0.30, 0.20
@@ -36,8 +37,21 @@ def build_voice_track(audio_paths, seg_lens, workdir):
 
 
 def pick_music(music_dir="music"):
-    tracks = [p for ext in ("mp3", "wav", "m4a", "ogg") for p in glob.glob(os.path.join(music_dir, f"*.{ext}"))]
-    return random.choice(tracks) if tracks else None
+    directory = Path(music_dir)
+    if not directory.is_absolute():
+        directory = Path(__file__).resolve().parents[1] / directory
+    if not directory.is_dir():
+        raise FileNotFoundError(f"Background music directory not found: {directory}")
+    tracks = sorted(
+        path for path in directory.iterdir()
+        if path.is_file() and path.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"}
+    )
+    if not tracks:
+        raise FileNotFoundError(f"No supported background music tracks found in: {directory}")
+    track = random.choice(tracks)
+    safe_name = track.name.encode("ascii", "backslashreplace").decode("ascii")
+    print(f"[audio] background music: {safe_name}")
+    return str(track)
 
 
 # --------------------------------------------------------------------------- SFX

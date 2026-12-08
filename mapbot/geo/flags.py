@@ -6,6 +6,7 @@ from ..anim.skx import fillp, strokep, poly
 RED, WHITE, BLUE, GREEN, YEL, BLACK = (206, 17, 38), (255, 255, 255), (0, 40, 104), (0, 122, 61), (252, 209, 22), (20, 20, 20)
 H3 = {"ESP": [(170, 21, 27), (241, 191, 0), (170, 21, 27)], "BOL": [(213, 43, 30), (249, 225, 0), (0, 122, 51)],
       "ARG": [(116, 172, 223), WHITE, (116, 172, 223)], "DEU": [BLACK, (221, 0, 0), (255, 206, 0)],
+      "PRU": [BLACK, WHITE, BLACK],
       "RUS": [WHITE, (0, 57, 166), (213, 43, 30)], "EGY": [(206, 17, 38), WHITE, BLACK], "IRQ": [(206, 17, 38), WHITE, BLACK],
       "UKR": [(0, 87, 183), (255, 215, 0)], "NLD": [(174, 28, 40), WHITE, (33, 70, 139)], "COL": [YEL, YEL, (0, 56, 147), RED],
       "AUT": [(237, 41, 57), WHITE, (237, 41, 57)], "HUN": [(205, 42, 62), WHITE, (67, 111, 77)], "YEM": [RED, WHITE, BLACK],
@@ -53,6 +54,33 @@ def draw_flag(c, iso, x, y, w=64, h=42, alpha=255):
         R(0, 0, 1, 1 / 3, (255, 153, 51)); R(0, 1 / 3, 1, 2 / 3, WHITE); R(0, 2 / 3, 1, 1, (19, 136, 8)); C(0.5, 0.5, 0.11, (0, 0, 128))
     elif iso == "CHN":
         R(0, 0, 1, 1, (238, 28, 37)); C(0.18, 0.3, 0.17, YEL)
+    elif iso in ("SUN", "USSR"):
+        R(0, 0, 1, 1, (218, 41, 28))
+        c.drawArc(
+            skia.Rect.MakeLTRB(x + 0.22 * w, y + 0.34 * h, x + 0.62 * w, y + 0.86 * h),
+            35,
+            285,
+            False,
+            strokep(YEL, h * 0.075, alpha),
+        )
+        c.drawLine(
+            x + 0.34 * w,
+            y + 0.72 * h,
+            x + 0.56 * w,
+            y + 0.40 * h,
+            strokep(YEL, h * 0.075, alpha),
+        )
+        c.drawRect(
+            skia.Rect.MakeLTRB(x + 0.48 * w, y + 0.32 * h, x + 0.69 * w, y + 0.43 * h),
+            fillp(YEL, alpha),
+        )
+        star = []
+        for i in range(10):
+            angle = -math.pi / 2 + i * math.pi / 5
+            radius = (0.105 if i % 2 == 0 else 0.045) * h
+            star.append((x + 0.75 * w + math.cos(angle) * radius,
+                         y + 0.24 * h + math.sin(angle) * radius))
+        c.drawPath(poly(star), fillp(YEL, alpha))
     elif iso == "JPN":
         R(0, 0, 1, 1, WHITE); C(0.5, 0.5, 0.27, (188, 0, 45))
     elif iso == "TUR":

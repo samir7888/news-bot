@@ -12,7 +12,9 @@ Local test (no upload):
 
 Optional env: TTS_VOICE (default en-US-AndrewNeural; en-GB-RyanNeural, hi-IN-MadhurNeural ...), TTS_RATE,
 CAPTIONS=0 to turn captions off, TOPIC="Why Nepal was never colonised" to force a topic.
-Put background music mp3 files in music/ (YouTube Audio Library).
+Put background music files (mp3, wav, m4a, or ogg) in the project `music/` directory.
+Relative music paths are resolved from the project root; rendering stops with an error if no track is available.
+Named public figures can appear in animated portrait cards sourced from freely licensed Wikimedia Commons images, with credits on the card and in the video description.
 
 ## Film styles skill
 

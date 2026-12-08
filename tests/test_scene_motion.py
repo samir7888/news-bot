@@ -1,6 +1,8 @@
 import unittest
 
-from mapbot.maps import MapRenderer, _camera_endpoint
+import numpy as np
+
+from mapbot.maps import MapRenderer, W, SAFE_X, SAFE_Y, CAPTION_TOP, _camera_endpoint
 from mapbot.storyboard import _map_scene, align_animation_timing
 
 
@@ -9,6 +11,22 @@ class CoordinateOnlyGeo:
 
 
 class SceneMotionTests(unittest.TestCase):
+    def test_globe_fit_radius_makes_a_country_fill_the_safe_frame(self):
+        country = type("CountryOutline", (), {
+            "main_rings": [np.array([
+                [-5.0, -4.0], [5.0, -4.0], [5.0, 4.0], [-5.0, 4.0],
+            ])]
+        })()
+
+        radius = MapRenderer._globe_fit_radius(country, 0.0, 0.0)
+        ring = country.main_rings[0]
+        x = np.cos(np.radians(ring[:, 1])) * np.sin(np.radians(ring[:, 0]))
+        y = np.sin(np.radians(ring[:, 1]))
+
+        self.assertGreater(radius, 400)
+        self.assertAlmostEqual(max(abs(x)) * radius, (W - 2 * SAFE_X) * 0.39, delta=1)
+        self.assertLessEqual(max(abs(y)) * radius, min(930 - SAFE_Y, CAPTION_TOP - 930) * 0.82)
+
     def test_timed_reveals_stay_inside_their_voice_clips(self):
         scenes = [{
             "labels": [{"start": 1.0}, {"start": 5.0}],
@@ -92,6 +110,17 @@ class SceneMotionTests(unittest.TestCase):
         self.assertEqual(scene["camera_move"], "push_in")
         self.assertEqual(cam0[:2], cam1[:2])
         self.assertGreater(cam1[2], cam0[2])
+
+    def test_map_scene_preserves_arrow_flag_markers(self):
+        scene = _map_scene(CoordinateOnlyGeo(), {
+            "arrows": [{
+                "from": "Berlin",
+                "to": "Warsaw",
+                "flag": "deu",
+            }],
+        }, 0)
+
+        self.assertEqual(scene["arrows"][0]["flag"], "DEU")
 
 
 if __name__ == "__main__":

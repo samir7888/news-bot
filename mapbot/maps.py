@@ -252,7 +252,7 @@ class MapRenderer:
         self._hgeo = None
         self._hires_now = False
         self._last_exit_cam = None   # camera position at end of previous map scene
-        self._flagged_country_codes = set()
+        self._flag_image_cache = {}
         for c in self.geo.countries:
             x0, y0 = merc_point(c.bbox[3], c.bbox[0])
             x1, y1 = merc_point(c.bbox[1], c.bbox[2])
@@ -299,13 +299,15 @@ class MapRenderer:
             if c:
                 alpha2 = _country_alpha2(c)
                 flag_image = None
-                if alpha2 and alpha2 not in self._flagged_country_codes:
+                if alpha2 and alpha2 not in self._flag_image_cache:
                     flag_path = FLAGS_DIR / f"{alpha2.lower()}.svg"
-                    self._flagged_country_codes.add(alpha2)
                     if flag_path.is_file():
-                        flag_image = load_flag_svg_image(alpha2)
+                        self._flag_image_cache[alpha2] = load_flag_svg_image(alpha2)
                     else:
+                        self._flag_image_cache[alpha2] = None
                         print(f"[maps] local flag unavailable for {c.name} ({alpha2}); using color highlight")
+                if alpha2:
+                    flag_image = self._flag_image_cache.get(alpha2)
                 r["hl"].append(dict(c=c, color=hexc(h.get("color")), start=float(h.get("start", 0.4)), reveal=h.get("reveal", "fade"),
                                     label=h.get("label"), flag=flag_image))
         for l in sc.get("labels", []):
@@ -463,6 +465,28 @@ class MapRenderer:
         cx = a[0] + (b[0] - a[0]) * raw
         cy = a[1] + (b[1] - a[1]) * raw
         return cx, cy, k
+
+    @staticmethod
+    def _globe_fit_radius(country, lat0, lon0):
+        """Return a globe scale that fits a country's visible outline above captions."""
+        pl0, lo0 = math.radians(lat0), math.radians(lon0)
+        max_x = max_y = 0.0
+        for ring in country.main_rings:
+            lo, la = np.radians(ring[:, 0]), np.radians(ring[:, 1])
+            x = np.cos(la) * np.sin(lo - lo0)
+            y = math.cos(pl0) * np.sin(la) - math.sin(pl0) * np.cos(la) * np.cos(lo - lo0)
+            z = math.sin(pl0) * np.sin(la) + math.cos(pl0) * np.cos(la) * np.cos(lo - lo0)
+            visible = z >= 0
+            if visible.any():
+                max_x = max(max_x, float(np.max(np.abs(x[visible]))))
+                max_y = max(max_y, float(np.max(np.abs(y[visible]))))
+
+        if max_x <= 0 or max_y <= 0:
+            return 520.0
+        half_width = (W - 2 * SAFE_X) * 0.39
+        globe_cy = 930.0
+        half_height = min(globe_cy - SAFE_Y, CAPTION_TOP - globe_cy) * 0.82
+        return min(12000.0, max(520.0, min(half_width / max_x, half_height / max_y)))
 
     # ------------------------------------------------------------ draw
     def draw(self, c, sc, lt, D):
@@ -641,7 +665,14 @@ class MapRenderer:
         pts = [merc_point(lat, lon) for lat, lon in f["pts"]]
         p = min(1.0, lt / 1.6)
         pp = prefix(pts, ease(p))
-        if f["kind"] == "river":
+        if f["kind"] == "forest":
+            if len(pts) < 3:
+                return
+            path = skia.Path()
+            path.addPoly(pts, True)
+            c.drawPath(path, fillp((30, 105, 54), 105 * ease(p)))
+            c.drawPath(path, strokep((22, 75, 39), 2.5 / k, 210 * ease(p)))
+        elif f["kind"] == "river":
             path = skia.Path(); path.moveTo(*pp[0])
             for q in pp[1:]:
                 path.lineTo(*q)
@@ -742,6 +773,15 @@ class MapRenderer:
         l = (x1 + math.cos(ang + 2.5) * s, y1 + math.sin(ang + 2.5) * s)
         r = (x1 + math.cos(ang - 2.5) * s, y1 + math.sin(ang - 2.5) * s)
         c.drawPath(poly([tip, l, r]), fillp(color)); c.drawPath(poly([tip, l, r]), strokep((0, 0, 0), 3 / k, 150))
+        flag = str(a.get("flag", "")).upper()
+        if flag:
+            fw, fh = 76 / k, 50 / k
+            pole_x = x1
+            pole_top = y1 - fh * 0.55
+            pole_bottom = y1 + 13 / k
+            c.drawLine(pole_x, pole_top, pole_x, pole_bottom, strokep((12, 18, 30), 4 / k, 230))
+            c.drawCircle(pole_x, pole_bottom, 4 / k, fillp((255, 255, 255), 240))
+            draw_flag(c, flag, pole_x + 3 / k, pole_top, fw, fh, int(255 * ease(t / 0.2)))
 
     def _measure_line(self, c, m, lt, k):
         t = lt - float(m.get("start", 0.8))
@@ -865,7 +905,7 @@ class MapRenderer:
         if iso and style not in ("title", "number"):
             norm = s.strip().lower()
             names = {str(l.get("iso_name") or "").strip().lower(), str(iso).strip().lower()}
-            if norm and norm in names:
+            if l.get("flag_only") or (norm and norm in names):
                 fw2, fh2 = 104, 68
                 x, y = clamp_center(x, y, fw2 + 18, fh2 + 18)
                 c.save(); c.translate(x, y); c.scale(max(a, 0.01), max(a, 0.01))
@@ -1004,11 +1044,23 @@ class MapRenderer:
             self._ggeo = self.geo
         g = self._ggeo
         gl = sc.get("globe") or {}
-        e = ease(lt / max(0.1, D))
-        lon_a, lon_b = float(gl.get("from_lon", gl.get("lon", 0) - 90)), float(gl.get("lon", 0))
+        rotation_duration = max(0.35, min(0.9, D * 0.2))
+        e = ease(lt / rotation_duration)
+        highlights = sc.get("_r", {}).get("hl", [])
+        focus = highlights[0]["c"] if highlights else None
+        focus_lat, focus_lon = focus.center if focus else (float(gl.get("lat", 10)), float(gl.get("lon", 0)))
+        start_lat = float(gl.get("lat", focus_lat))
+        lon_a = float(gl.get("from_lon", focus_lon - 110))
+        lon_b = focus_lon
         lon0 = lon_a + (lon_b - lon_a) * e
-        lat0 = float(gl.get("lat", 10))
-        R = 400 + 120 * e
+        lat0 = start_lat + (focus_lat - start_lat) * e
+        zoom_start = 0.15
+        zoom_duration = min(1.25, max(0.7, D * 0.3))
+        zoom = ease((lt - zoom_start) / zoom_duration)
+        R = 400.0
+        if highlights:
+            target_radius = self._globe_fit_radius(focus, focus_lat, focus_lon)
+            R *= (target_radius / R) ** zoom
         cx, cy = W / 2, 930
         c.drawRect(skia.Rect.MakeLTRB(0, 0, W, H), lin_paint(0, 0, 0, H, [(3, 6, 18), (10, 22, 50)]))
         rng = np.random.RandomState(4)
@@ -1017,7 +1069,6 @@ class MapRenderer:
         c.drawCircle(cx, cy, R * 1.18, rad_paint(cx, cy, R * 1.18, [(70, 140, 255, 140), (70, 140, 255, 0)], [0.8, 1.0]))
         c.drawCircle(cx, cy, R, lin_paint(cx - R, cy - R, cx + R, cy + R, [(18, 70, 130), (8, 32, 80)]))
         pl0, lo0 = math.radians(lat0), math.radians(lon0)
-        highlights = sc.get("_r", {}).get("hl", [])
 
         def proj(ring):
             lo, la = np.radians(ring[:, 0]), np.radians(ring[:, 1])
@@ -1075,6 +1126,9 @@ class MapRenderer:
 
         # A small pulsing marker makes a tiny state visible at globe scale.
         for ct, highlight in hmarks[:2]:
+            marker_alpha = 1.0 - zoom
+            if marker_alpha <= 0:
+                continue
             hit = highlight["color"]
             try:
                 lat_c, lon_c = ct.center
@@ -1084,9 +1138,9 @@ class MapRenderer:
             if z < 0.05:
                 continue
             pulse = 0.5 + 0.5 * math.sin(lt * 4.2)
-            c.drawCircle(px, py, 18 + 10 * pulse, strokep(hit, 4, 230))
-            c.drawCircle(px, py, 9, fillp(hit, 255))
-            c.drawCircle(px, py, 9, strokep(WHITE, 2.5, 240))
+            c.drawCircle(px, py, 18 + 10 * pulse, strokep(hit, 4, 230 * marker_alpha))
+            c.drawCircle(px, py, 9, fillp(hit, 255 * marker_alpha))
+            c.drawCircle(px, py, 9, strokep(WHITE, 2.5, 240 * marker_alpha))
             lab = str(ct.name).upper()
             lsize, lines = fit_lines(lab, 300, 42, MIN_LABEL, 1)
             lw = max((tw(q, lsize) for q in lines), default=0)
@@ -1101,7 +1155,7 @@ class MapRenderer:
             ly = min(max(py + 12, SAFE_Y + lsize), CAPTION_TOP - lsize)
             for j, ln in enumerate(lines):
                 text(c, ln, lx, ly + j * lsize * 1.08, lsize, WHITE, align=align,
-                     role="label", min_size=MIN_LABEL)
+                     alpha=255 * marker_alpha, role="label", min_size=MIN_LABEL)
 
         if sc.get("stat"):
             self._stat(c, sc["stat"], lt)

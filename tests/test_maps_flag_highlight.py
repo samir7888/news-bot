@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import skia
 
@@ -15,7 +16,7 @@ from mapbot.maps import (
 
 
 class MapFlagHighlightTests(unittest.TestCase):
-    def test_first_country_highlight_uses_svg_and_later_highlights_use_color(self):
+    def test_every_country_highlight_uses_its_cached_svg_flag(self):
         renderer = MapRenderer()
         first = renderer.prepare({
             "view": {"fit": ["Brazil"]},
@@ -27,7 +28,46 @@ class MapFlagHighlightTests(unittest.TestCase):
         })
 
         self.assertIsNotNone(first["_r"]["hl"][0]["flag"])
-        self.assertIsNone(later["_r"]["hl"][0]["flag"])
+        self.assertIsNotNone(later["_r"]["hl"][0]["flag"])
+        self.assertIs(first["_r"]["hl"][0]["flag"], later["_r"]["hl"][0]["flag"])
+
+    def test_arrow_draws_a_flag_at_its_animated_head(self):
+        renderer = MapRenderer()
+        canvas = skia.Surface(W, H).getCanvas()
+        arrow = {
+            "A": (52.5, 13.4),
+            "B": (52.2, 21.0),
+            "start": 0.5,
+            "flag": "DEU",
+        }
+
+        with patch("mapbot.maps.draw_flag") as draw_flag:
+            renderer._arrow(canvas, arrow, 1.2, 1.0)
+
+        draw_flag.assert_called_once()
+
+    def test_flag_only_label_does_not_render_duplicate_country_text(self):
+        renderer = MapRenderer()
+        canvas = skia.Surface(W, H).getCanvas()
+        reset_text()
+
+        with patch("mapbot.maps.draw_flag") as draw_flag:
+            renderer._label(
+                canvas,
+                {
+                    "text": "SOVIET UNION",
+                    "style": "small",
+                    "iso": "SUN",
+                    "flag_only": True,
+                },
+                W / 2,
+                H / 2,
+                1.0,
+                STYLES["dark"],
+            )
+
+        draw_flag.assert_called_once()
+        self.assertEqual(TEXT_BOXES, [])
 
     def test_svg_flag_is_clipped_to_the_country_path(self):
         surface = skia.Surface(120, 120)

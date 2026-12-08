@@ -94,16 +94,18 @@ SCENE KINDS
 7. "flag_compare": "flag_compare": {"title","items": [{"label","flag": ISO3, "value": optional}], "layout": "row"|"vs"}.
 8. "size_compare": "size_compare": {"country": name, "at": country or city, "rotate": degrees, "label", optional "start" and "cue"}. Add the true-scale shape over a well-known place.
 
+PERSON PORTRAITS: On a non-story scene, add "portrait": {"name": exact public-figure name spoken in the narration, "cue": exact spoken name} when a notable historical or public figure is mentioned and a portrait helps explain the beat. Use only a person named in the research notes; do not infer a person from a pronoun or organization. Puppets already depict people in story scenes.
+
 MAP SCENE FIELDS (all optional except view; every timed element has "start" = seconds after the scene begins, 0-5. You may instead add "cue" with an exact spoken word or short phrase from that scene's narration; the renderer will time the reveal to the TTS word boundary. Add "camera_cue" to begin a camera move on an exact spoken word or phrase. Prefer cues for important reveals and camera moves.):
 - "style": modern (default) | dark (modern politics/conflict) | parchment (anything before 1800; add "year").
 - "view": ONE of {"fit": [country names], "margin": 1.3-2.0} | {"fit_points": [place, place], "margin": 1.5} | {"center": place, "span": degrees of latitude visible: world 140, continent 80-120, region 25-60, country 8-22, city 1-4}. Add "view_end" to move toward a destination.
 - CAMERA TRAVEL RULE: whenever the narration moves from one country (or region) to another, you MUST set "view_end" to the destination so the camera visibly travels there. Set "view" to the origin and "view_end" to the destination. Use "camera_move": "push_in" when zooming into a city, "pull_out" when zooming back to a wider area, "travel_east"/"travel_west"/"travel_north"/"travel_south" only when no "view_end" is provided. Prefer "view_end" over "camera_move" whenever the destination differs from the origin.
-- "highlight": [{"country","color","start","reveal":"fade"|"wipe_ns"}]. A country's first highlight is filled with its local SVG flag; later highlights use the selected colour. Colours #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow.
-- "labels": [{"text": max 5 words, "at": place, "style": pill|tag|small|title|number, "flag": optional country name, "start": s}] (max 6). Text is auto-fitted and never clipped; keep it short.
-- "arrows": [{"from","to","color","start","curve","value": optional trade volume}] (max 5). Width grows with "value".
+- "highlight": [{"country","color","start","reveal":"fade"|"wipe_ns"}]. Country highlights use their local SVG flags when available; color remains as the outline and fallback. Colors #E53935 red, #1E5BC6 blue, #2E9E5B green, #F28C28 orange, #8E44AD purple, #F4C430 yellow.
+- "labels": [{"text": max 5 words, "at": place, "style": pill|tag|small|title|number, "flag": optional country name or ISO code, "flag_only": optional boolean, "start": s}] (max 6). Text is auto-fitted and never clipped; keep it short.
+- "arrows": [{"from","to","color","start","curve","flag": optional ISO code for a moving flag marker,"value": optional trade volume}] (max 5). Width grows with "value". Use an arrow only for movement or direction stated in the narration.
 - "measure": [{"from","to","start"}] - engine computes the exact distance.
 - "compare": {"country","at","rotate","start","cue": optional spoken phrase} for true-scale shapes.
-- "features": any of andes, himalayas, alps, rockies, urals, caucasus, atlas, nile, amazon, ganges, indus, danube, mississippi, yangtze, silk road.
+- "features": any of andes, himalayas, alps, rockies, urals, caucasus, atlas, appalachians, pyrenees, carpathians, great dividing range, nile, amazon, ganges, indus, danube, mississippi, yangtze, congo, niger, mekong, volga, rhine, euphrates, tigris, colorado river, yellow river, amazon rainforest, congo rainforest, silk road. Include every named river, mountain range, or forest from the narration that is in this list. Rivers and ranges are drawn as geographic lines; forests as geographic areas. Do not invent a feature location or a direction not grounded in the script.
 - "routes": [{"points":[place,place,...],"color","start","icon":"ship"|"plane","value": optional}] animated trade/voyage route with a moving ship or plane.
 - "pulses": [place,...] pulsing city/event dots.
 - "stat": {"value":"4,270 km","label":"max 4 words","sub":"optional short line","start":s,"pos":"top"|"bottom"} (2-4 per video).
@@ -395,9 +397,11 @@ def _map_scene(g, s, i, intent=None):
         if not txt or len(txt) > 64:          # instructions say max 5 words; drop instead of clipping
             continue
         labels.append({"text": txt, "at": l.get("at"), "style": l.get("style") if l.get("style") in LABEL_STYLES else "pill",
-                       "flag": l.get("flag"), "start": _num(l.get("start"), 0.6, 0, 6), **_cue(l)})
+                       "flag": l.get("flag"), "flag_only": bool(l.get("flag_only")),
+                       "start": _num(l.get("start"), 0.6, 0, 6), **_cue(l)})
     out["labels"] = labels[:6]
     out["arrows"] = [{"from": a.get("from"), "to": a.get("to"), "color": a.get("color", "#FFFFFF"),
+                      "flag": str(a.get("flag", "")).upper(),
                       "start": _num(a.get("start"), 0.6, 0, 6), "curve": _num(a.get("curve"), 0.0, -0.4, 0.4),
                       "value": _num(a.get("value"), 0, 0, 1e12), **_cue(a)}
                      for a in (s.get("arrows") or []) if isinstance(a, dict) and P(a.get("from")) and P(a.get("to"))][:5]
@@ -408,7 +412,10 @@ def _map_scene(g, s, i, intent=None):
         out["compare"] = {"country": g.find(cm["country"]).name, "at": cm.get("at"),
                           "rotate": _num(cm.get("rotate"), 90, -360, 360),
                           "start": _num(cm.get("start"), 0.4, 0, 6), **_cue(cm)}
-    out["features"] = [f.lower() for f in (s.get("features") or []) if isinstance(f, str) and f.lower() in places.FEATURES][:3]
+    requested_features = [f.lower() for f in (s.get("features") or [])
+                          if isinstance(f, str) and f.lower() in places.FEATURES]
+    mentioned = places.mentioned_features(s.get("narration", ""))
+    out["features"] = list(dict.fromkeys(mentioned + requested_features))[:3]
     out["routes"] = [{"points": r.get("points"), "color": r.get("color", "#FFFFFF"), "start": _num(r.get("start"), 0.4, 0, 6),
                       "icon": "plane" if r.get("icon") == "plane" else "ship", "value": _num(r.get("value"), 0, 0, 1e12),
                       **_cue(r)}
@@ -823,6 +830,16 @@ def _finish_scene(sc, s, i, nar):
             sc["camera_cue"] = camera_cue
     if sc["kind"] != "story":
         sc.setdefault("visual_intent", s.get("visual_intent") if s.get("visual_intent") in INTENTS else "map_story")
+        portrait = s.get("portrait")
+        if isinstance(portrait, dict):
+            name = _clean_text(portrait.get("name", ""))[:100]
+            if name and re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", nar, re.I):
+                cue = _clean_text(portrait.get("cue") or name)[:64]
+                sc["portrait"] = {
+                    "name": name,
+                    "start": _num(portrait.get("start"), 0.35, 0, 6),
+                    "cue": cue,
+                }
     return sc
 
 
@@ -876,7 +893,8 @@ def align_animation_timing(scenes, voice_durations, word_timings=None, pre_roll=
                         print(f"[timing] scene {index + 1}: cue {cue!r} not found; keeping planned start")
                     if "start" in element:
                         element["start"] = min(max(0.0, float(element["start"])), latest_start)
-        for element in (scene.get("compare"), scene.get("stat"), scene.get("chart"), scene.get("timeline"), scene.get("merge_split")):
+        for element in (scene.get("compare"), scene.get("stat"), scene.get("chart"), scene.get("timeline"),
+                        scene.get("merge_split"), scene.get("portrait")):
             if not isinstance(element, dict):
                 continue
             cue = element.get("cue")

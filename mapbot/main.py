@@ -112,6 +112,17 @@ def main():
             "ℹ️ Animated maps are simplified illustrations and borders are approximate. "
             "Narration is a synthetic (text-to-speech) voice.\n\n"
             "#shorts #geography #history #maps #mapping #worldhistory")
+    portrait_credits = {}
+    for scene in scenes:
+        asset = scene.get("_portrait_asset")
+        if not asset or not asset.get("source_url"):
+            continue
+        credit = f"{asset['name']}: {asset['artist']} ({asset['license']}) — {asset['source_url']}"
+        if asset.get("license_url"):
+            credit += f" | License: {asset['license_url']}"
+        portrait_credits[asset["source_url"]] = credit
+    if portrait_credits:
+        desc += "\n\nPortrait image credits:\n" + "\n".join(f"- {credit}" for credit in portrait_credits.values())
     tags = list(dict.fromkeys(["shorts", "geography", "history", "maps", "animated maps"] + sb["tags"]))
 
     if DRY:
