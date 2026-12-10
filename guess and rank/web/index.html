@@ -1,0 +1,531 @@
+﻿<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <title>Geo Quiz</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #000;
+      font-family: Arial Black, Arial, sans-serif;
+    }
+
+    #stage {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      background: #000;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      color: #fff;
+    }
+
+    .center {
+      position: absolute;
+      left: 0;
+      right: 0;
+      text-align: center;
+    }
+
+    #title {
+      top: 70px;
+      font-size: 42px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-shadow: 0 3px 8px rgba(0, 0, 0, .8);
+    }
+
+    #difficulty {
+      top: 130px;
+      font-size: 34px;
+      font-weight: 900;
+      text-shadow: 0 3px 8px rgba(0, 0, 0, .8);
+    }
+
+    #progress {
+      top: 185px;
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #444;
+      border: 2px solid #666;
+      box-sizing: border-box;
+    }
+
+    .dot.done {
+      background: #35d46a;
+      border-color: #35d46a;
+    }
+
+    #introMain {
+      top: 760px;
+      font-size: 92px;
+      font-weight: 900;
+      text-shadow: 0 6px 18px rgba(0, 0, 0, .8);
+    }
+
+    #introBig {
+      top: 900px;
+      font-size: 170px;
+      font-weight: 900;
+      color: #ffd400;
+      text-shadow: 0 8px 20px rgba(0, 0, 0, .8);
+    }
+
+    #introSub {
+      top: 1115px;
+      font-size: 44px;
+      font-weight: 700;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, .8);
+    }
+
+    #countdownWrap {
+      position: absolute;
+      left: 50%;
+      top: 1180px;
+      transform: translateX(-50%);
+      width: 220px;
+      height: 220px;
+    }
+
+    #countdownNum {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 110px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 4px 10px rgba(0, 0, 0, .8);
+    }
+
+    #countryName {
+      bottom: 160px;
+      font-size: 76px;
+      font-weight: 900;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      padding: 0 40px;
+    }
+
+    #countryName span {
+      background: rgba(0, 0, 0, 0.78);
+      border-radius: 16px;
+      padding: 14px 42px;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7);
+      letter-spacing: 2px;
+      text-align: center;
+    }
+
+    #subscribeBox {
+      position: absolute;
+      left: 140px;
+      right: 140px;
+      top: 760px;
+      background: rgba(0, 0, 0, .72);
+      border-radius: 18px;
+      padding: 34px 20px;
+      text-align: center;
+      border: 2px solid rgba(255, 255, 255, .15);
+    }
+
+    #sub1 {
+      font-size: 72px;
+      color: #ffd400;
+      font-weight: 900;
+      margin-bottom: 20px;
+    }
+
+    #sub2 {
+      font-size: 38px;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    #end1 {
+      top: 780px;
+      font-size: 110px;
+      color: #ffd400;
+      font-weight: 900;
+      text-shadow: 0 6px 18px rgba(0, 0, 0, .8);
+    }
+
+    #end2 {
+      top: 920px;
+      font-size: 110px;
+      color: #ffd400;
+      font-weight: 900;
+      text-shadow: 0 6px 18px rgba(0, 0, 0, .8);
+    }
+
+    #end3 {
+      top: 1080px;
+      font-size: 48px;
+      color: #fff;
+      font-weight: 700;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, .8);
+    }
+  </style>
+</head>
+
+<body>
+  <div id="stage">
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <div id="hud">
+      <div id="title" class="center">GUESS THE COUNTRY</div>
+      <div id="difficulty" class="center">EASY 1/10</div>
+      <div id="progress" class="center"></div>
+      <div id="introMain" class="center">CAN YOU GET</div>
+      <div id="introBig" class="center">10/10?</div>
+      <div id="introSub" class="center">2 seconds per country</div>
+      <div id="countdownWrap" style="display:none">
+        <svg width="220" height="220" viewBox="0 0 220 220">
+          <circle cx="110" cy="110" r="96" fill="rgba(0,0,0,0.55)" stroke="#fff" stroke-width="6" />
+          <circle id="arc" cx="110" cy="110" r="96" fill="none" stroke="#f02828" stroke-width="10"
+            stroke-linecap="round" transform="rotate(-90 110 110)" stroke-dasharray="603" stroke-dashoffset="0" />
+        </svg>
+        <div id="countdownNum">3</div>
+      </div>
+      <div id="countryName" class="center" style="display:none"></div>
+      <div id="subscribeBox" style="display:none">
+        <div id="sub1">HALFWAY THERE!</div>
+        <div id="sub2">SUBSCRIBE + LIKE if you got 5/5</div>
+      </div>
+      <div id="end1" class="center" style="display:none">HOW MANY</div>
+      <div id="end2" class="center" style="display:none">DID YOU GET?</div>
+      <div id="end3" class="center" style="display:none">Comment your score!</div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const state = { manifest: null, renderer: null, scene: null, camera: null, earth: null, countries: [], ready: false };
+    function latLonToVector3(lat, lon, radius) {
+      const phi = (90 - lat) * Math.PI / 180;
+      const theta = (lon + 180) * Math.PI / 180;
+      const x = -radius * Math.sin(phi) * Math.cos(theta);
+      const z = radius * Math.sin(phi) * Math.sin(theta);
+      const y = radius * Math.cos(phi);
+      return new THREE.Vector3(x, y, z);
+    }
+    function setCameraLookAt(lat, lon, distance) {
+      const pos = latLonToVector3(lat, lon, distance);
+      state.camera.position.copy(pos);
+      state.camera.lookAt(0, 0, 0);
+    }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp01(t) { return Math.max(0, Math.min(1, t)); }
+    function easeInOut(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
+
+    function makeEarth(textureUrl) {
+      const geo = new THREE.SphereGeometry(2, 96, 96);
+      const mat = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 5 });
+      const mesh = new THREE.Mesh(geo, mat);
+      if (textureUrl && _texCache[textureUrl]) { mat.map = _texCache[textureUrl]; mat.needsUpdate = true; }
+      else if (textureUrl) {
+        loadTex(textureUrl).then((tex) => { if (tex) { mat.map = tex; mat.needsUpdate = true; } });
+      } else { mat.color = new THREE.Color(0x1e4d8f); }
+      state.scene.add(mesh); state.earth = mesh;
+    }
+
+    function triangulate2D(poly) {
+      const pts = poly.slice();
+      if (pts.length > 1) { const a = pts[0], b = pts[pts.length - 1]; if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9) pts.pop(); }
+      const n = pts.length; if (n < 3) return [];
+      const indices = [...Array(n).keys()];
+      let area = 0; for (let i = 0; i < n; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % n]; area += x1 * y2 - x2 * y1; }
+      if (area < 0) indices.reverse();
+      const out = [];
+      function cross(ax, ay, bx, by, cx, cy) { return (bx - ax) * (cy - by) - (by - ay) * (cx - bx); }
+      function inTri(p, a, b, c) {
+        const [px, py] = p, [ax, ay] = a, [bx, by] = b, [cx, cy] = c;
+        const v0x = cx - ax, v0y = cy - ay, v1x = bx - ax, v1y = by - ay, v2x = px - ax, v2y = py - ay;
+        const dot00 = v0x * v0x + v0y * v0y, dot01 = v0x * v1x + v0y * v1y, dot02 = v0x * v2x + v0y * v2y, dot11 = v1x * v1x + v1y * v1y, dot12 = v1x * v2x + v1y * v2y;
+        const denom = dot00 * dot11 - dot01 * dot01; if (Math.abs(denom) < 1e-12) return false;
+        const inv = 1 / denom, u = (dot11 * dot02 - dot01 * dot12) * inv, v = (dot00 * dot12 - dot01 * dot02) * inv;
+        return u >= -1e-9 && v >= -1e-9 && (u + v) <= 1 + 1e-9;
+      }
+      let guard = 0;
+      while (indices.length > 3 && guard < n * n * 4) {
+        guard++; let ear = false;
+        for (let k = 0; k < indices.length; k++) {
+          const m = indices.length;
+          const iPrev = indices[(k - 1 + m) % m], iCur = indices[k], iNext = indices[(k + 1) % m];
+          const a = pts[iPrev], b = pts[iCur], c = pts[iNext];
+          if (cross(a[0], a[1], b[0], b[1], c[0], c[1]) <= 1e-10) continue;
+          let ok = true; for (const j of indices) { if (j === iPrev || j === iCur || j === iNext) continue; if (inTri(pts[j], a, b, c)) { ok = false; break; } }
+          if (ok) { out.push([iPrev, iCur, iNext]); indices.splice(k, 1); ear = true; break; }
+        }
+        if (!ear) { for (let i = 1; i < indices.length - 1; i++) out.push([indices[0], indices[i], indices[i + 1]]); return out; }
+      }
+      if (indices.length === 3) out.push([indices[0], indices[1], indices[2]]);
+      return out;
+    }
+
+    const _texCache = {};
+    function loadTex(url) {
+      if (!url) return Promise.resolve(null);
+      if (_texCache[url]) return Promise.resolve(_texCache[url]);
+      return new Promise((resolve) => {
+        new THREE.TextureLoader().load(url, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; _texCache[url] = tex; resolve(tex); }, undefined, () => resolve(null));
+      });
+    }
+    // Flags can be PNG *or* SVG. Rasterise them at high resolution so vector
+    // flags stay crisp instead of using the tiny default 200x150 raster size.
+    const _flagTexCache = {};
+    function loadFlagTexture(url) {
+      if (!url) return Promise.resolve(null);
+      if (_texCache[url]) return Promise.resolve(_texCache[url]);
+      if (_flagTexCache[url]) return _flagTexCache[url];
+      const p = new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const w0 = img.naturalWidth || img.width || 1;
+          const h0 = img.naturalHeight || img.height || 1;
+          const W = 1024;
+          const H = Math.max(1, Math.round(W * (h0 / w0)));
+          const cv = document.createElement('canvas');
+          cv.width = W; cv.height = H;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, W, H);
+          const tex = new THREE.CanvasTexture(cv);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          _texCache[url] = tex;
+          resolve(tex);
+        };
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+      _flagTexCache[url] = p;
+      return p;
+    }
+    function angularDistanceDeg(lat1, lon1, lat2, lon2) {
+      const p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      const c = Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl);
+      return Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI;
+    }
+    // Pick a camera distance that fits a country's main landmass on screen.
+    function computeFitDistance(question, aspect) {
+      const R = 2.0;
+      const tanV = Math.tan((40 * Math.PI / 180) / 2);
+      const tanH = tanV * aspect;
+      const tanMin = Math.max(1e-3, Math.min(tanV, tanH));
+      const ring = (question.polygons && question.polygons.length) ? question.polygons[0] : [];
+      let maxAng = 0;
+      for (const [lon, lat] of ring) {
+        maxAng = Math.max(maxAng, angularDistanceDeg(question.centroid_lat, question.centroid_lon, lat, lon));
+      }
+      const d = R + R * Math.sin(maxAng * Math.PI / 180) * 1.22 / tanMin;
+      return Math.min(9.5, Math.max(3.1, d));
+    }
+    function buildCountryMesh(question, radius) {
+      const group = new THREE.Group();
+      group.name = question.country_code;
+      const showFlag = (!state.manifest || state.manifest.config.visuals.show_flags !== false) && !!question.flag_path_web;
+      // Draw the country on TOP of the globe so it is never occluded by the earth,
+      // and render only front faces so back-side geometry is culled.
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.FrontSide, transparent: true, opacity: 1, depthTest: false, depthWrite: false });
+      const flagMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.FrontSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+      if (showFlag) {
+        loadFlagTexture(question.flag_path_web).then((tex) => { if (tex) { flagMat.map = tex; flagMat.needsUpdate = true; } });
+      }
+      for (const ring of question.polygons) {
+        const pts = ring.slice();
+        if (pts.length > 1) { const a = pts[0], b = pts[pts.length - 1]; if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9) pts.pop(); }
+        if (pts.length < 3) continue;
+        const tris = triangulate2D(pts);
+        if (!tris.length) continue;
+        // Per-ring bounding box: every separate landmass (mainland, Alaska,
+        // Hawaii, ...) shows the complete flag instead of a thin slice of it.
+        let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+        for (const [lon, lat] of pts) { if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon; if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat; }
+        const spanLon = Math.max(1e-6, maxLon - minLon), spanLat = Math.max(1e-6, maxLat - minLat);
+        const positions = []; const uvs = [];
+        for (const [ia, ib, ic] of tris) {
+          for (const idx of [ia, ib, ic]) {
+            const [lon, lat] = pts[idx];
+            const v = latLonToVector3(lat, lon, radius);
+            positions.push(v.x, v.y, v.z);
+            uvs.push((lon - minLon) / spanLon, (lat - minLat) / spanLat);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        const whiteMesh = new THREE.Mesh(geo, whiteMat);
+        whiteMesh.renderOrder = 10;
+        const flagMesh = new THREE.Mesh(geo, flagMat);
+        flagMesh.renderOrder = 11;
+        group.add(whiteMesh); group.add(flagMesh);
+      }
+      group.userData.whiteMat = whiteMat;
+      group.userData.flagMat = flagMat;
+      group.userData.showFlag = showFlag;
+      group.visible = false;
+      state.scene.add(group);
+      return group;
+    }
+
+    function setCountryReveal(group, t) {
+      const w = group.userData.whiteMat; const f = group.userData.flagMat;
+      if (!group.userData.showFlag) { if (w) w.opacity = 1; if (f) f.opacity = 0; return; }
+      if (w) w.opacity = 1 - t;
+      if (f) f.opacity = t;
+    }
+    function setupHud(manifest) {
+      const n = manifest.questions.length;
+      document.getElementById('introBig').textContent = `${n}/${n}?`;
+      const prog = document.getElementById('progress'); prog.innerHTML = '';
+      for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'dot'; d.id = `dot-${i}`; prog.appendChild(d); }
+    }
+    function show(id, on) { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; }
+    function setText(id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; }
+    function setDifficulty(name, idx, total) {
+      const el = document.getElementById('difficulty');
+      const map = { easy: ['EASY', '#35c759'], medium: ['MEDIUM', '#f5c400'], hard: ['HARD', '#f5851a'], impossible: ['IMPOSSIBLE', '#e63a3a'] };
+      const m = map[name] || map.easy; el.textContent = `${m[0]}  ${idx + 1}/${total}`; el.style.color = m[1];
+    }
+    function buildTimeline(manifest) {
+      const total = manifest.config.video.duration; const n = manifest.questions.length;
+      const intro = manifest.config.visuals.show_globe_intro ? 2.0 : 0.0;
+      const outro = manifest.config.visuals.show_final_score ? 3.0 : 1.0;
+      const sub = manifest.config.visuals.show_subscribe_reminder ? 1.5 : 0.0;
+      const available = Math.max(n * 2.5, total - intro - outro - sub);
+      const perQ = available / n;
+      const countdownS = Math.min(2.2, perQ * 0.5);
+      const revealHold = Math.max(0.8, perQ - 1.0 - countdownS);
+      const settleS = perQ - countdownS - revealHold;
+      return { total, n, intro, outro, sub, perQ, countdownS, revealHold, settleS, mid: Math.floor(n / 2) };
+    }
+    function getQuestionWindow(tl, i) {
+      let t = tl.intro; for (let j = 0; j < i; j++) { if (j === tl.mid && tl.sub > 0) t += tl.sub; t += tl.perQ; }
+      if (i === tl.mid && tl.sub > 0) t += tl.sub;
+      const start = t; const settleEnd = start + tl.settleS; const countdownEnd = settleEnd + tl.countdownS; const end = start + tl.perQ;
+      return { start, settleEnd, countdownEnd, end };
+    }
+    function renderAtTime(timeSec) {
+      const m = state.manifest; const tl = state.timeline; const t = Math.max(0, Math.min(timeSec, tl.total)); const n = tl.n;
+      show('title', true); show('difficulty', false); show('progress', true);
+      show('introMain', false); show('introBig', false); show('introSub', false);
+      show('countdownWrap', false); show('countryName', false); show('subscribeBox', false);
+      show('end1', false); show('end2', false); show('end3', false);
+      for (const c of state.countries) { c.group.visible = false; setCountryReveal(c.group, 0); }
+      for (let i = 0; i < n; i++) { const d = document.getElementById(`dot-${i}`); if (d) d.classList.remove('done'); }
+
+      if (t < tl.intro) {
+        show('introMain', true); show('introBig', true); show('introSub', true); show('difficulty', false); show('progress', false);
+        const p = t / Math.max(0.001, tl.intro);
+        setCameraLookAt(lerp(15, 10, p), lerp(-30, 10, p), lerp(5.8, 5.4, easeInOut(p)));
+        state.renderer.render(state.scene, state.camera); return;
+      }
+      let activeQ = -1, inSubscribe = false;
+      let tCursor = tl.intro;
+      for (let i = 0; i < n; i++) {
+        if (i === tl.mid && tl.sub > 0) { if (t >= tCursor && t < tCursor + tl.sub) { inSubscribe = true; activeQ = i; break; } tCursor += tl.sub; }
+        const qStart = tCursor, qEnd = tCursor + tl.perQ; if (t >= qStart && t < qEnd) { activeQ = i; break; } tCursor = qEnd;
+      }
+      const lastEnd = getQuestionWindow(tl, n - 1).end;
+      if (t >= lastEnd) {
+        show('title', false); show('progress', false); show('end1', true); show('end2', true); show('end3', true);
+        const p = clamp01((t - lastEnd) / Math.max(0.001, tl.outro));
+        const last = m.questions[n - 1];
+        const lastFit = state.countries[n - 1] ? state.countries[n - 1].fitDist : 3.2;
+        setCameraLookAt(lerp(last.centroid_lat, 10, easeInOut(p)), lerp(last.centroid_lon + 10, last.centroid_lon + 80, easeInOut(p)), lerp(lastFit * 1.05, 5.6, easeInOut(p)));
+        state.renderer.render(state.scene, state.camera); return;
+      }
+      if (inSubscribe) {
+        show('subscribeBox', true); show('difficulty', true);
+        setDifficulty(m.questions[activeQ].difficulty, Math.max(0, activeQ - 1), n);
+        const prevIdx = Math.max(0, activeQ - 1);
+        const qPrev = m.questions[prevIdx];
+        setCameraLookAt(10, qPrev.centroid_lon, state.countries[prevIdx] ? state.countries[prevIdx].fitDist : 4.8);
+        for (let i = 0; i < activeQ; i++) { document.getElementById(`dot-${i}`).classList.add('done'); }
+        state.renderer.render(state.scene, state.camera); return;
+      }
+      if (activeQ >= 0) {
+        const q = m.questions[activeQ]; const w = getQuestionWindow(tl, activeQ);
+        show('difficulty', true); setDifficulty(q.difficulty, activeQ, n);
+        for (let i = 0; i < n; i++) { const dot = document.getElementById(`dot-${i}`); if (i < activeQ) dot.classList.add('done'); if (i === activeQ && t >= w.countdownEnd) dot.classList.add('done'); }
+        const prev = activeQ > 0 ? m.questions[activeQ - 1] : { centroid_lat: 10, centroid_lon: 10 };
+        const prevFit = activeQ > 0 && state.countries[activeQ - 1] ? state.countries[activeQ - 1].fitDist : 4.8;
+        const fit = state.countries[activeQ] ? state.countries[activeQ].fitDist : 3.0;
+        let camLat, camLon, camDist;
+        if (t < w.settleEnd) { const p = easeInOut((t - w.start) / Math.max(0.001, (w.settleEnd - w.start))); camLat = lerp(prev.centroid_lat, q.centroid_lat, p); camLon = lerp(prev.centroid_lon, q.centroid_lon, p); camDist = lerp(prevFit, fit, p); }
+        else { const p = clamp01((t - w.settleEnd) / Math.max(0.001, (w.end - w.settleEnd))); camLat = q.centroid_lat; camLon = lerp(q.centroid_lon, q.centroid_lon + 2.0, p); camDist = lerp(fit, fit * 0.97, p); }
+        setCameraLookAt(camLat, camLon, camDist);
+        const group = state.countries[activeQ].group; group.visible = true;
+        let reveal = 0; if (t >= w.countdownEnd) { reveal = easeInOut((t - w.countdownEnd) / 0.25); } setCountryReveal(group, clamp01(reveal));
+        if (t >= w.settleEnd && t < w.countdownEnd) { show('countdownWrap', true); const ct = t - w.settleEnd; const step = tl.countdownS / 3; const num = 3 - Math.floor(ct / step); setText('countdownNum', String(Math.max(1, num))); const p = clamp01(ct / tl.countdownS); const circ = 2 * Math.PI * 96; document.getElementById('arc').setAttribute('stroke-dasharray', `${circ}`); document.getElementById('arc').setAttribute('stroke-dashoffset', `${circ * p}`); }
+        if (t >= w.countdownEnd) { show('countryName', true); document.getElementById('countryName').innerHTML = '<span>' + q.name.toUpperCase() + '</span>'; }
+      } else { setCameraLookAt(10, 0, 5.5); }
+      state.renderer.render(state.scene, state.camera);
+    }
+
+    async function init() {
+      const params = new URLSearchParams(location.search);
+      const manifestUrl = params.get('manifest') || 'manifest.json';
+      const manifest = await fetch(manifestUrl).then(r => r.json());
+      state.manifest = manifest;
+      const w = manifest.config.video.width, h = manifest.config.video.height;
+      document.getElementById('stage').style.width = w + 'px'; document.getElementById('stage').style.height = h + 'px';
+      const canvas = document.getElementById('c'); canvas.width = w; canvas.height = h;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(w, h, false); renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 1); state.renderer = renderer;
+      const scene = new THREE.Scene(); state.scene = scene;
+      const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100); state.camera = camera;
+      scene.add(new THREE.AmbientLight(0xffffff, 1.1)); const dir = new THREE.DirectionalLight(0xffffff, 1.0); dir.position.set(5, 3, 5); scene.add(dir);
+      function preloadImages(urls) {
+        const uniq = [...new Set(urls.filter(Boolean))];
+        return Promise.all(uniq.map(url => new Promise(res => { const img = new Image(); img.onload = () => res(url); img.onerror = () => res(url); img.src = url; })));
+      }
+      const preload = [];
+      if (manifest.earth_texture_web) preload.push(manifest.earth_texture_web);
+      for (const q of manifest.questions) { if (q.flag_path_web) preload.push(q.flag_path_web); }
+      await preloadImages(preload);
+      // Earth goes through the plain texture loader, flags through the
+      // SVG-capable rasteriser (loadTex would cache a tiny SVG raster).
+      if (manifest.earth_texture_web) await loadTex(manifest.earth_texture_web);
+      await Promise.all(manifest.questions.map(q => q.flag_path_web ? loadFlagTexture(q.flag_path_web) : null));
+
+      makeEarth(manifest.earth_texture_web || null);
+      state.countries = manifest.questions.map(q => ({ q, group: buildCountryMesh(q, 2.02) }));
+      for (const c of state.countries) { c.fitDist = computeFitDistance(c.q, w / h); }
+      state.timeline = buildTimeline(manifest);
+      setupHud(manifest);
+      // wait a bit for three.js texture uploads
+      await new Promise(r => setTimeout(r, 300));
+      renderAtTime(0);
+      await new Promise(r => setTimeout(r, 100));
+      window.__QUIZ_READY__ = true;
+      window.renderAtTime = renderAtTime;
+      window.__QUIZ_MANIFEST__ = manifest;
+    }
+    init().catch(err => { console.error(err); window.__QUIZ_ERROR__ = String(err); document.body.innerHTML = '<pre style="color:white">' + String(err.stack || err) + '</pre>'; });
+  </script>
+</body>
+
+</html>

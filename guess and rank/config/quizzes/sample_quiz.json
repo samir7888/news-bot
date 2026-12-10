@@ -1,0 +1,30 @@
+﻿{
+  "video": {
+    "title": "Guess the Country",
+    "question_count": 10,
+    "duration": 41,
+    "resolution": [1080, 1920],
+    "fps": 15
+  },
+  "questions": [],
+  "visuals": {
+    "show_globe_intro": true,
+    "show_countdown": true,
+    "show_flags": true,
+    "show_country_names": true,
+    "show_difficulty": true,
+    "show_progress": true,
+    "show_subscribe_reminder": false,
+    "show_final_score": true
+  },
+  "audio": {
+    "background_music": "assets/music/Sport Club Tech House by Infraction [No Copyright Music] Ready, Steady, Go.mp3",
+    "music_volume": 0.25,
+    "countdown_sfx": true,
+    "transition_sfx": true
+  },
+  "output": {
+    "directory": "output",
+    "filename": "guess_the_country.mp4"
+  }
+}

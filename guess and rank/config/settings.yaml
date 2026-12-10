@@ -1,0 +1,27 @@
+﻿app:
+  name: Geography Shorts Generator
+  version: 1.0.0
+
+defaults:
+  resolution: "1080x1920"
+  fps: 30
+  duration: 25
+  theme: dark
+  output_dir: output
+
+data:
+  countries_dir: data/countries
+  resolution: "110m"
+
+assets:
+  flags_dir: assets/flags
+  music_dir: assets/music
+  sound_effects_dir: assets/sound_effects
+
+render:
+  crf: 18
+  preset: medium
+
+audio:
+  narration_volume: 1.0
+  music_volume: 0.18

@@ -1,0 +1,10 @@
+﻿geopandas>=0.14
+shapely>=2.0
+pyproj>=3.6
+numpy>=1.26
+pillow>=10.0
+requests>=2.31
+pydantic>=2.6
+PyYAML>=6.0
+playwright>=1.40
+pytest>=8.0

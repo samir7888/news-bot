@@ -1,7 +1,52 @@
+# Secrets and local configuration
 .env
-client_secret.json
+.env.*
+!.env.example
+client_secret*.json
+*credentials*.json
+
+# Python environments and caches
 .venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build, package, and dependency artifacts
+build/
+dist/
+node_modules/
+*.egg-info/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+temp/
+tmp/
+
+# Mapbot and standalone quiz render outputs
 work/*
 !work/.gitkeep
+output/
+
+# Guess and Rank generated files
+"guess and rank/output/"
+"guess and rank/temp/"
+"guess and rank/jobs/"
+"guess and rank/.pytest_cache/"
+"guess and rank/_chk.py"
+"guess and rank/_dbg*.py"
