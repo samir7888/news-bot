@@ -56,3 +56,6 @@ guess and rank/temp/
 guess and rank/output/
 guess and rank/assets/earth/earth_hd.jpg
 guess and rank/assets/sound_effects/generated/
+
+# mapbot satellite texture cache (downloaded/reprojected at runtime)
+data/cache/

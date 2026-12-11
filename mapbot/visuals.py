@@ -221,15 +221,30 @@ class ChartScene:
             fill.lineTo(pts[cut - 1][0], y1); fill.close()
             c.drawPath(fill, fillp(accent, 45))
             c.drawPath(path, strokep(accent, 7))
+        # x-axis labels: keep only those with room (last one always wins)
+        lsize = 38
+        spans = []
+        for i, p in enumerate(pts):
+            lab = str(data[i].get("label", ""))
+            lw = tw(lab, lsize)
+            lx = min(max(p[0], SAFE_X + lw / 2), W - SAFE_X - lw / 2)
+            spans.append((i, lab, lx, lw))
+        keep = []
+        for sp in spans:
+            if not keep or sp[2] - sp[3] / 2 >= keep[-1][2] + keep[-1][3] / 2 + 24:
+                keep.append(sp)
+        last = spans[-1]
+        while keep and keep[-1][0] != last[0] and last[2] - last[3] / 2 < keep[-1][2] + keep[-1][3] / 2 + 24:
+            keep.pop()
+        if not keep or keep[-1][0] != last[0]:
+            keep.append(last)
+        show = {sp[0]: sp for sp in keep}
         for i, p in enumerate(pts):
             if i >= cut:
                 break
             c.drawCircle(p[0], p[1], 10, fillp(WHITE)); c.drawCircle(p[0], p[1], 10, strokep(accent, 4))
-            lab = str(data[i].get("label", ""))
-            if n <= 6 or i % max(1, n // 6) == 0 or i == n - 1:
-                lsize = 38
-                lw = tw(lab, lsize)
-                lx = min(max(p[0], SAFE_X + lw / 2), W - SAFE_X - lw / 2)
+            if i in show:
+                _, lab, lx, _ = show[i]
                 text(c, lab, lx, y1 + 46, lsize, WHITE, role="label", min_size=MIN_LABEL)
         if cut == n:
             last = pts[-1]

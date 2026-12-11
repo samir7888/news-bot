@@ -8,6 +8,7 @@ import skia
 from .geo.data import Geo, HighResGeo, WS, mercator, merc_point, haversine_km
 from .geo import places
 from .geo.flags import draw_flag
+from .geo import satellite
 from .anim.skx import fillp, strokep, lin_paint, rad_paint, mix, shade, col, ease, poly, OUT
 
 W, H = 1080, 1920
@@ -462,8 +463,14 @@ class MapRenderer:
         # Logarithmic zoom interpolation prevents the "zoom through the earth"
         # artifact when k changes by a large factor.
         k = math.exp(math.log(a[2]) + (math.log(b[2]) - math.log(a[2])) * raw)
-        cx = a[0] + (b[0] - a[0]) * raw
-        cy = a[1] + (b[1] - a[1]) * raw
+        # Move the centre in proportion to the change in *view width*, not time:
+        # on a big zoom-in a linear centre leaves the target off-screen mid-move
+        # (camera deep-zoomed over empty sea). This keeps the target in frame.
+        wa, wb = 1.0 / a[2], 1.0 / b[2]
+        s_ = (wa - 1.0 / k) / (wa - wb) if abs(wa - wb) > 1e-9 * wa else raw
+        s_ = max(0.0, min(1.0, s_))
+        cx = a[0] + (b[0] - a[0]) * s_
+        cy = a[1] + (b[1] - a[1]) * s_
         return cx, cy, k
 
     @staticmethod
@@ -500,19 +507,32 @@ class MapRenderer:
         self._hires_now = pxdeg > 16          # city/country-level zoom -> Natural Earth 10m
         c.save()
         c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-cx, -cy)
+        # satellite base for the default style (dark/parchment keep their look)
+        sat = sc.get("style") in (None, "modern") and satellite.draw(c, vr)
         self._grat(c, st, k, vr)
-        self._waves(c, st, lt, k, vr)
+        if not sat:
+            self._waves(c, st, lt, k, vr)
         geo = self.geo if pxdeg > 3.6 else self.coarse()   # coarse shapes when zoomed far out
         vis = [ct for ct in geo.countries if not (ct.wb[2] < vr[0] or ct.wb[0] > vr[2] or ct.wb[3] < vr[1] or ct.wb[1] > vr[3])]
-        shelf, bord = strokep(st["shelf"], 16 / k, 55), strokep(st["border"], 1.3 / k, 170)
+        if sat:
+            # crisp vector coastlines over the (soft) imagery: the closer the zoom,
+            # the more the natural-coloured vector land takes over from the texture
+            tint = 25 + 140 * max(0.0, min(1.0, (pxdeg - 10) / 70))
+            shelf = strokep((120, 205, 230), 10 / k, 45)
+            bord = strokep((255, 255, 255), 1.2 / k, 115)
+            land = (86, 120, 70)
+        else:
+            shelf, bord = strokep(st["shelf"], 16 / k, 55), strokep(st["border"], 1.3 / k, 170)
+            land, tint = st["land"], 255
         for ct in vis:
             c.drawPath(self.path_for(ct), shelf)
         for ct in vis:
             pth = self.path_for(ct)
-            c.drawPath(pth, fillp(shade(st["land"], ct.tone)))
+            c.drawPath(pth, fillp(shade(land, ct.tone), tint))
             c.drawPath(pth, bord)
         for f in r["feats"]:
             self._feature(c, st, f, lt, k)
+        self._spotlight(c, r, lt, vr)
         for h in r["hl"]:
             self._highlight(c, h, lt, k, st)
         if "merge" in r:
@@ -570,6 +590,21 @@ class MapRenderer:
             row += 1
 
 
+    def _spotlight(self, c, r, lt, vr):
+        """Dim everything except the highlighted countries (GeoStory spotlight)."""
+        hls = r.get("hl") or []
+        if not hls:
+            return
+        a = ease((lt - min(h["start"] for h in hls) + 0.1) / 0.6)
+        if a <= 0:
+            return
+        p = skia.Path(); p.setFillType(skia.PathFillType.kEvenOdd)
+        p.addRect(skia.Rect.MakeLTRB(vr[0] - 10, vr[1] - 10, vr[2] + 10, vr[3] + 10))
+        for h in hls:
+            if lt >= h["start"]:
+                p.addPath(self.path_for(h["c"]))
+        c.drawPath(p, fillp((4, 10, 24), 92 * a))
+
     def _highlight(self, c, h, lt, k, st):
         t = lt - h["start"]
         if t < 0:
@@ -578,6 +613,8 @@ class MapRenderer:
         path = self.path_for(h["c"])
         pulse = 0.9 + 0.1 * math.sin(lt * 3)
         col_ = h["color"]
+        if h["reveal"] not in ("wipe_ns", "wipe_sn"):
+            return self._build_up(c, h, path, t, lt, k, col_, pulse)
         c.save()
         if h["reveal"] in ("wipe_ns", "wipe_sn"):
             x0, y0, x1, y1 = h["c"].wb
@@ -594,6 +631,43 @@ class MapRenderer:
             c.drawPath(path, fillp(col_, 215 * a * pulse))
         c.drawPath(path, strokep((255, 255, 255), 2.6 / k, 210 * a))
         c.restore()
+
+    def _build_up(self, c, h, path, t, lt, k, col_, pulse):
+        """Border draws on -> colour floods out from the centre (lifted, with a
+        shadow) -> ripple ring. Ported from the GeoStory highlight style."""
+        b = path.getBounds()
+        cx, cy = b.centerX(), b.centerY()
+        reach = math.hypot(b.width(), b.height()) * 0.6 + 4 / k
+        draw = ease(t / 0.55)
+        flood = ease((t - 0.15) / 0.65)
+        lift = 7.0 / k * flood
+        # drop shadow under the lifted country
+        if flood > 0:
+            c.save(); c.translate(3.5 / k * flood, lift)
+            c.drawPath(path, fillp((0, 0, 0), 120 * flood))
+            c.restore()
+        c.save(); c.translate(0, -lift * 0.35)
+        for wdt, al in ((30, 26), (16, 46), (8, 80)):
+            c.drawPath(path, strokep(col_, wdt / k, al * flood * pulse))
+        if flood > 0:
+            c.save()
+            clip = skia.Path(); clip.addCircle(cx, cy, max(1e-3, reach * flood))
+            c.clipPath(clip, doAntiAlias=True)
+            if h.get("flag") is not None:
+                _draw_flag_fill(c, path, h["flag"], 230 * pulse)
+            else:
+                c.drawPath(path, fillp(col_, 225 * pulse))
+            c.restore()
+        edge = strokep((255, 255, 255), 2.8 / k, 230)
+        if draw < 1:
+            edge.setPathEffect(skia.TrimPathEffect.Make(0.0, max(0.001, draw)))
+        c.drawPath(path, edge)
+        c.restore()
+        # ripple ring once the colour has landed
+        rp = (t - 0.55) / 1.1
+        if 0 < rp < 1:
+            ring = strokep((255, 255, 255), 3.2 / k, 170 * (1 - rp) ** 1.6)
+            c.drawCircle(cx, cy, reach * (0.55 + 0.6 * ease(rp)), ring)
 
     def _compare(self, c, cm, lt, k):
         t = lt - cm["start"]
@@ -871,9 +945,9 @@ class MapRenderer:
         fw, fh = 210, 140
         cy = 1080
         if m["mode"] == "merge":
-            xa0, xb0, xa1, xb1 = 260, 820, 390, 690
+            xa0, xb0, xa1, xb1 = 250, 830, 340, 740
         else:
-            xa0, xb0, xa1, xb1 = 390, 690, 240, 840
+            xa0, xb0, xa1, xb1 = 340, 740, 250, 830
         xs = [xa0 + (xa1 - xa0) * a, xb0 + (xb1 - xb0) * a]
         for reg, x in zip(regs, xs):
             iso = reg["c"].iso
@@ -883,12 +957,12 @@ class MapRenderer:
             else:
                 c.drawRect(skia.Rect.MakeXYWH(-fw / 2, -fh / 2, fw, fh), fillp(reg["color"]))
             c.restore()
-            size, lines = fit_lines(str(reg["name"]).upper(), 360, 48, MIN_LABEL, 2)
+            size, lines = fit_lines(str(reg["name"]).upper(), 330, 46, MIN_LABEL, 2)
             for j, ln in enumerate(lines):
                 text(c, ln, x, cy + fh / 2 + 46 + j * size * 1.1, size, WHITE, role="label", min_size=MIN_LABEL)
         badge = f"{'MERGE' if m['mode'] == 'merge' else 'SPLIT'} {m.get('year') or ''}".strip()
         size = fit_size(badge, W - 2 * SAFE_X - 40, 54, MIN_LABEL)
-        text(c, badge, W / 2, cy, size, YEL, role="label", min_size=MIN_LABEL)
+        text(c, badge, W / 2, cy - fh / 2 - 60, size, YEL, role="label", min_size=MIN_LABEL)
         if m.get("label"):
             size, lines = fit_lines(m["label"], W - 2 * SAFE_X - 40, 46, MIN_LABEL, 2)
             for j, ln in enumerate(lines):
@@ -1109,8 +1183,19 @@ class MapRenderer:
                 hmarks.append((ct, hit))
             else:
                 land.addPath(cp)
-        c.drawPath(land, fillp((70, 128, 92)))
-        c.drawPath(land, strokep((30, 60, 44), 1.4, 200))
+        gimg = satellite.globe_image(cx, cy, R, lat0, lon0, W, H) if os.environ.get("SATELLITE", "1") != "0" else None
+        if gimg is not None:
+            c.drawImageRect(gimg[0], gimg[1], satellite.SAMPLING, skia.Paint(AntiAlias=True))
+            # past the texture's resolution, crisp vector land takes over
+            pxdeg_g = R * math.pi / 180
+            tint = max(0.0, min(1.0, (pxdeg_g - 12) / 30))
+            if tint > 0:
+                c.drawPath(land, strokep((120, 205, 230), 10, 50 * tint))
+                c.drawPath(land, fillp((86, 120, 70), 165 * tint))
+            c.drawPath(land, strokep((255, 255, 255), 1.1, 90))
+        else:
+            c.drawPath(land, fillp((70, 128, 92)))
+            c.drawPath(land, strokep((30, 60, 44), 1.4, 200))
         for cp, highlight in hlpaths:
             hit = highlight["color"]
             a = ease((lt - float(gl.get("hl_start", 0.8))) / 0.8)

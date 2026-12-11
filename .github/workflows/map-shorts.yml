@@ -31,6 +31,10 @@ jobs:
         with:
           path: data
           key: natural-earth-v1
+      - uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: satellite-earth-hd-v1
       - run: python -m mapbot.main
         env:
           DRY_RUN: "0"
