@@ -1,7 +1,7 @@
 name: map-shorts
 on:
   schedule:
-    - cron: "41 3,10,16 * * *" # 3 times a day (09:26 AM, 04:26 PM, 10:26 PM NPT)
+    - cron: "0 0 * * 0" # 3 times a day (09:26 AM, 04:26 PM, 10:26 PM NPT)
   workflow_dispatch:
     inputs:
       topic:
