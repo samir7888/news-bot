@@ -4,6 +4,7 @@ population and GDP, then provides random sampling with no repeats across
 consecutive runs (tracked via a simple shuffle-state file).
 """
 from __future__ import annotations
+import os
 import json
 import random
 from pathlib import Path
@@ -11,7 +12,8 @@ from typing import Any
 
 import geopandas as gpd
 
-_STATE_FILE = Path("temp/quiz_state.json")
+# persisted in state/ (committed by the workflow) so rotation survives CI runs
+_STATE_FILE = Path(os.environ.get("QUIZ_STATE_FILE", "state/quiz_state.json"))
 
 # ---------------------------------------------------------------------------
 # Difficulty assignment

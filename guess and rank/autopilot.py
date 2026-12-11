@@ -1,0 +1,246 @@
+"""Autopilot for the Guess & Rank Shorts channel.
+
+Alternates (round robin) between:
+  * guess - "Guess the country" by its shape on the globe
+  * rank  - "Countries ranked by <trending topic>" (LLM structured output)
+
+Each run: build video -> thumbnail -> QA gate -> YouTube upload -> save state.
+
+    python autopilot.py                     # next kind in the rotation
+    python autopilot.py --kind rank --topic population --dry-run
+    python autopilot.py --kind rank --sample --dry-run   # offline test, no LLM
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import random
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+os.chdir(ROOT)
+sys.path.insert(0, str(ROOT))
+
+STATE = ROOT / "state" / "rotation.json"
+OUT = ROOT / "output"
+TEMP = ROOT / "temp"
+
+HD_TEXTURE_URLS = [
+    "https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73909/world.topo.bathy.200412.3x5400x2700.jpg",
+    "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/73000/73909/world.topo.bathy.200412.3x5400x2700.jpg",
+    "https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg",
+]
+
+
+# --------------------------------------------------------------------------- utils
+def load_state() -> dict:
+    if STATE.exists():
+        return json.loads(STATE.read_text(encoding="utf-8"))
+    return {"last_kind": None, "used_rank_topics": [], "history": []}
+
+
+def save_state(st: dict):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    st["history"] = st["history"][-60:]
+    st["used_rank_topics"] = st["used_rank_topics"][-40:]
+    STATE.write_text(json.dumps(st, indent=2), encoding="utf-8")
+
+
+def web(p: Path | str | None) -> str | None:
+    if not p:
+        return None
+    p = Path(p).resolve()
+    return "/" + p.relative_to(ROOT).as_posix()
+
+
+def ensure_hd_texture() -> Path:
+    """5400x2700 Blue Marble (much sharper close-ups); falls back to the bundled 2k map."""
+    hd = ROOT / "assets" / "earth" / "earth_hd.jpg"
+    if hd.exists() and hd.stat().st_size > 1_000_000:
+        return hd
+    import requests
+    from PIL import Image
+    for url in HD_TEXTURE_URLS:
+        try:
+            r = requests.get(url, timeout=120, headers={"User-Agent": "geoshorts/1.0"})
+            if r.ok and len(r.content) > 1_000_000:
+                hd.write_bytes(r.content)
+                w, h = Image.open(hd).size
+                if w >= 4000 and abs(w / h - 2) < 0.05:
+                    print(f"[texture] HD earth {w}x{h} from {url}")
+                    return hd
+                hd.unlink()
+        except Exception as e:
+            print(f"[texture] {url}: {e}")
+    print("[texture] using bundled 2k earth texture")
+    return ROOT / "assets" / "earth" / "earth_day.jpg"
+
+
+# --------------------------------------------------------------------------- rank
+def make_rank(args, st) -> dict:
+    from src.geography.flag_manager import FlagManager
+    from src.rank import ranking, topics, audio
+    from src.rank.geo import CountryIndex
+    from src.rendering.capture import render_video
+    from src.publish.qa import run_qa
+
+    count = int(os.environ.get("RANK_COUNT", args.count))
+    forced = None
+    if args.topic:
+        forced = topics.find(args.topic) or {
+            "id": re.sub(r"[^a-z0-9]+", "_", args.topic.lower()).strip("_")[:30],
+            "topic": args.topic, "noun": args.topic.split()[0].upper(), "hint": "most reputable recent data"}
+    if forced and forced.get("min_count"):
+        count = min(count, forced["min_count"])
+    out = ranking.sample_ranking() if args.sample else ranking.fetch_ranking(count, forced, st["used_rank_topics"])
+    print(f"[rank] topic: {out.topic} ({out.topic_id}) - {len(out.ranking)} entries")
+
+    index = CountryIndex()
+    flags = FlagManager("assets/flags")
+    fps = int(os.environ.get("RENDER_FPS", 30))
+    m = ranking.build_rank_manifest(out, count, index, flags, fps=fps)
+    m["video"]["ssaa"] = float(os.environ.get("RENDER_SSAA", 1.0))
+    m["earth_texture_web"] = web(ensure_hd_texture())
+    for it in m["items"]:
+        it["flag_path_web"] = web(it.get("flag_path"))
+    TEMP.mkdir(exist_ok=True)
+    (TEMP / "rank_manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    print(f"[rank] {len(m['items'])} countries, {m['video']['duration']:.1f}s")
+
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M")
+    silent = TEMP / "rank_silent.mp4"
+    thumb = OUT / f"rank_{stamp}_thumb.jpg"
+    OUT.mkdir(exist_ok=True)
+    dur = m["video"]["duration"]
+    if args.preview:
+        dur = min(dur, args.preview)
+    render_video(ROOT, "web/rank.html?manifest=/temp/rank_manifest.json", 1080, 1920, fps, dur,
+                 silent, qa_dir=TEMP / "qa_rank", thumb_path=thumb)
+    sfx = audio.build_sfx_wav(audio.rank_sfx_events(m), dur, TEMP / "rank_sfx.wav", TEMP / "sfx")
+    music = audio.pick_music(ROOT / "assets" / "music", stamp)
+    final = OUT / f"rank_{out.topic_id}_{stamp}.mp4"
+    audio.final_mix(silent, music, sfx, final, music_vol=float(os.environ.get("MUSIC_VOL", 0.5)))
+    qa = run_qa(final, TEMP / "qa_rank", dur)
+
+    n = len(m["items"])
+    title = out.youtube_title.strip()
+    if "#shorts" not in title.lower() and len(title) < 90:
+        title += " #shorts"
+    tags = list(dict.fromkeys([t.lower().strip() for t in out.tags if t.strip()] +
+                              ["geography", "countries", "ranking", "shorts", "world map"]))
+    top3 = " | ".join(f"#{it['rank']} {it['name']}" for it in sorted(m["items"], key=lambda x: x["rank"])[:3])
+    desc = (f"{out.youtube_description.strip()}\n\nTop 3: {top3}\n"
+            f"{('Source: ' + out.source) if out.source else ''}\n\n"
+            f"#shorts #geography #countries #{re.sub(r'[^a-z0-9]', '', out.topic_id.lower())} #ranking")
+    return {"kind": "rank", "video": final, "thumb": thumb, "title": title, "description": desc,
+            "tags": tags, "topic_id": out.topic_id, "qa": qa, "count": n}
+
+
+# --------------------------------------------------------------------------- guess
+GUESS_TITLES = [
+    "Guess the Country by Its Shape 🌍 Can You Get {n}/{n}?",
+    "Only Geography Experts Get {n}/{n} 🌍 Guess the Country",
+    "Can You Name These {n} Countries From Their Shape? 🗺️",
+    "Guess the Country Challenge 🌍 Easy to IMPOSSIBLE",
+    "How Good Is Your Geography? Guess {n} Countries 🌍",
+    "Guess the Country in 3 Seconds 🌍 Easy → Impossible",
+]
+
+
+def make_guess(args, st) -> dict:
+    import main as quiz_main
+    from src.audio.audio_mixer import compute_sfx_timestamps, build_sfx_track
+    from src.rank import audio
+    from src.rendering.capture import render_video
+    from src.publish.qa import run_qa
+
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M")
+    cfg = json.loads((ROOT / "config/quizzes/sample_quiz.json").read_text(encoding="utf-8-sig"))
+    fps = int(os.environ.get("RENDER_FPS", 30))
+    cfg["video"]["fps"] = fps
+    cfg["output"] = {"directory": "output", "filename": f"guess_{stamp}.mp4"}
+    TEMP.mkdir(exist_ok=True)
+    (TEMP / "auto_quiz.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    mpath = quiz_main.build_manifest(str(TEMP / "auto_quiz.json"))
+    m = json.loads(Path(mpath).read_text(encoding="utf-8"))
+    m["earth_texture_web"] = web(ensure_hd_texture())
+    Path(mpath).write_text(json.dumps(m), encoding="utf-8")
+    v = m["config"]["video"]
+    dur = float(v["duration"])
+    if args.preview:
+        dur = min(dur, args.preview)
+    silent = TEMP / "guess_silent.mp4"
+    thumb = OUT / f"guess_{stamp}_thumb.jpg"
+    OUT.mkdir(exist_ok=True)
+    render_video(ROOT, "web/index.html?manifest=/temp/render_manifest.json", int(v["width"]), int(v["height"]),
+                 fps, dur, silent, qa_dir=TEMP / "qa_guess", thumb_path=thumb)
+    sfx = None
+    try:
+        sfx = build_sfx_track(compute_sfx_timestamps(m), dur, TEMP / "sfx", TEMP / "guess_sfx.wav")
+    except Exception as e:
+        print(f"[guess] sfx skipped: {e}")
+    music = Path(m["config"]["audio"].get("background_music") or "")
+    if not music.exists():
+        music = audio.pick_music(ROOT / "assets" / "music", stamp)
+    final = OUT / f"guess_{stamp}.mp4"
+    audio.final_mix(silent, music, sfx, final, music_vol=float(os.environ.get("MUSIC_VOL", 0.45)))
+    qa = run_qa(final, TEMP / "qa_guess", dur)
+
+    qs = m["questions"]
+    n = len(qs)
+    title = random.Random(stamp).choice(GUESS_TITLES).format(n=n) + " #shorts"
+    answers = "\n".join(f"{i + 1}. {q['name']} ({q.get('difficulty', '').title()})" for i, q in enumerate(qs))
+    desc = (f"Guess the country from its shape before the timer runs out! How many did you get? Comment your score 👇\n\n"
+            f"Answers (spoilers!):\n{answers}\n\n#shorts #geography #guessthecountry #quiz #maps")
+    tags = ["guess the country", "geography quiz", "country quiz", "map quiz", "geography", "shorts",
+            "flags", "countries", "quiz", "world map"] + [q["name"].lower() for q in qs][:10]
+    return {"kind": "guess", "video": final, "thumb": thumb, "title": title, "description": desc,
+            "tags": tags, "qa": qa, "count": n}
+
+
+# --------------------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--kind", default=os.environ.get("KIND", "auto"), choices=["auto", "guess", "rank"])
+    ap.add_argument("--topic", default=os.environ.get("RANK_TOPIC") or None, help="force a ranking topic (id or text)")
+    ap.add_argument("--count", type=int, default=25)
+    ap.add_argument("--sample", action="store_true", help="offline built-in military ranking (no LLM)")
+    ap.add_argument("--preview", type=float, default=0, help="render only the first N seconds")
+    ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"})
+    args = ap.parse_args()
+
+    st = load_state()
+    kind = args.kind
+    if kind == "auto":
+        kind = "rank" if st.get("last_kind") == "guess" else "guess"
+    print(f"[autopilot] kind={kind} (last={st.get('last_kind')}) dry_run={args.dry_run}")
+
+    res = make_rank(args, st) if kind == "rank" else make_guess(args, st)
+    print(f"[autopilot] video: {res['video']}\n[autopilot] thumb: {res['thumb']}\n[autopilot] title: {res['title']}")
+
+    vid = None
+    if args.dry_run or args.preview:
+        print("[autopilot] dry run / preview: not uploading")
+    else:
+        from src.publish.uploader import upload
+        vid = upload(res["video"], res["thumb"], res["title"], res["description"], res["tags"])
+
+    if not args.preview and not args.dry_run:
+        st["last_kind"] = kind
+        if kind == "rank":
+            st["used_rank_topics"] = [t for t in st["used_rank_topics"] if t != res["topic_id"]] + [res["topic_id"]]
+        st["history"].append({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "kind": kind,
+                              "title": res["title"], "video_id": vid, "dry_run": bool(args.dry_run)})
+        save_state(st)
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out:
+        with open(gh_out, "a") as f:
+            f.write(f"video={res['video']}\nthumb={res['thumb']}\nkind={kind}\n")
+
+
+if __name__ == "__main__":
+    main()

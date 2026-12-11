@@ -50,3 +50,9 @@ output/
 "guess and rank/.pytest_cache/"
 "guess and rank/_chk.py"
 "guess and rank/_dbg*.py"
+
+# guess and rank (unquoted: quotes are taken literally by git)
+guess and rank/temp/
+guess and rank/output/
+guess and rank/assets/earth/earth_hd.jpg
+guess and rank/assets/sound_effects/generated/

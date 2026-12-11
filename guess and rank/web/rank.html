@@ -1,0 +1,554 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Country Ranking</title>
+<style>
+  @font-face { font-family: "MontX"; src: url("fonts/montserrat-latin-900-normal.woff2") format("woff2"); font-weight: 900; }
+  @font-face { font-family: "MontX"; src: url("fonts/montserrat-latin-800-normal.woff2") format("woff2"); font-weight: 800; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
+  body { font-family: "MontX", "Arial Black", Arial, sans-serif; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  canvas { display: block; position: absolute; inset: 0; }
+  .ov { position: absolute; inset: 0; pointer-events: none; }
+  #vignette { background: radial-gradient(ellipse 75% 60% at 50% 52%, rgba(0,0,0,0) 62%, rgba(0,0,0,.4) 100%); }
+  #topshade { background: linear-gradient(to bottom, rgba(0,0,0,.42) 0%, rgba(0,0,0,.18) 22%, rgba(0,0,0,0) 34%); }
+  #flash { background: #fff; opacity: 0; }
+  .c { position: absolute; left: 0; right: 0; text-align: center; color: #fff; white-space: nowrap; }
+  .sh { text-shadow: 0 5px 16px rgba(0,0,0,.7), 0 0 3px rgba(0,0,0,.9); }
+  #heading { top: 196px; font-weight: 900; font-size: 64px; letter-spacing: 1px; }
+  #heading .tier { color: #ff2b2b; }
+  #rank { top: 278px; font-weight: 900; font-size: 128px; line-height: 1; transform-origin: 50% 50%; }
+  #rank.gold { color: #ffd23a; background: linear-gradient(180deg, #fff6b0 0%, #ffd23a 45%, #f0a000 100%);
+               -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+               text-shadow: none; filter: drop-shadow(0 5px 10px rgba(0,0,0,.75)) drop-shadow(0 0 22px rgba(255,190,0,.45)); }
+  #intro { top: 700px; }
+  #intro1 { font-weight: 800; font-size: 62px; }
+  #intro2 { font-weight: 900; font-size: 118px; color: #ff2b2b; margin-top: 10px; line-height: 1.05; }
+  #intro3 { font-weight: 900; font-size: 64px; color: #ffd23a; margin-top: 26px; }
+  #label { top: 1405px; }
+  #lname { display: inline-block; font-weight: 900; font-size: 70px; letter-spacing: 1px; padding: 8px 34px 10px;
+           background: rgba(0,0,0,.55); border-radius: 18px; }
+  #lstat { font-weight: 800; font-size: 44px; color: #ffd23a; margin-top: 14px; }
+  #outro { top: 1395px; }
+  #outro1 { font-weight: 900; font-size: 58px; }
+  #outro2 { font-weight: 800; font-size: 30px; color: rgba(255,255,255,.75); margin-top: 18px; }
+  /* thumbnail */
+  #thumb { display: none; }
+  #th1 { top: 150px; font-weight: 800; font-size: 70px; }
+  #th2 { top: 240px; font-weight: 900; font-size: 150px; color: #ff2b2b; line-height: 1.0; white-space: normal; padding: 0 40px; }
+  #th3 { top: 1380px; font-weight: 900; font-size: 150px; }
+  #th3 .q { color: #ffd23a; }
+  #thbadge { position: absolute; left: 50%; top: 1600px; transform: translateX(-50%); font-weight: 900; font-size: 54px;
+             color: #000; background: #ffd23a; padding: 10px 38px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <div id="vignette" class="ov"></div>
+  <div id="topshade" class="ov"></div>
+  <div id="hud" class="ov">
+    <div id="heading" class="c sh"><span class="tier"></span> <span class="noun"></span></div>
+    <div id="rank" class="c sh">#25</div>
+    <div id="intro" class="c sh"><div id="intro1"></div><div id="intro2"></div><div id="intro3">WHO IS #1?</div></div>
+    <div id="label" class="c sh"><div id="lname"></div><div id="lstat"></div></div>
+    <div id="outro" class="c sh"><div id="outro1">WHERE DOES YOUR<br>COUNTRY RANK?</div><div id="outro2"></div></div>
+  </div>
+  <div id="thumb" class="ov">
+    <div id="th1" class="c sh"></div>
+    <div id="th2" class="c sh"></div>
+    <div id="th3" class="c sh">WHO IS <span class="q">#1?</span></div>
+    <div id="thbadge"></div>
+  </div>
+  <div id="flash" class="ov"></div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script>
+"use strict";
+const R = 2.0;
+const S = { m: null, renderer: null, scene: null, camera: null, items: [], light: null };
+const $ = (id) => document.getElementById(id);
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const easeIO = (t) => { t = clamp01(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeBack = (t) => { t = clamp01(t); const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+function dirLL(lat, lon) {  // unit vector, same convention as the guess renderer
+  const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(-Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th));
+}
+function llFromDir(v) {
+  const n = v.clone().normalize();
+  const lat = 90 - Math.acos(Math.max(-1, Math.min(1, n.y))) * 180 / Math.PI;
+  let lon = Math.atan2(n.z, -n.x) * 180 / Math.PI - 180;
+  if (lon < -180) lon += 360;
+  return [lat, lon];
+}
+function slerpDir(a, b, t) {
+  const dot = Math.max(-1, Math.min(1, a.dot(b)));
+  const om = Math.acos(dot);
+  if (om < 1e-5) return a.clone();
+  const s = Math.sin(om);
+  return a.clone().multiplyScalar(Math.sin((1 - t) * om) / s).add(b.clone().multiplyScalar(Math.sin(t * om) / s));
+}
+
+// ---------------------------------------------------------------- textures
+const texCache = {};
+function loadTexture(url) {
+  return new Promise((res) => {
+    if (!url) return res(null);
+    new THREE.TextureLoader().load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, () => res(null));
+  });
+}
+async function loadFlag(url) {
+  if (!url) return null;
+  if (texCache[url]) return texCache[url];
+  let aspect = 4 / 3;
+  if (url.toLowerCase().endsWith(".svg")) {
+    try {
+      const txt = await (await fetch(url)).text();
+      const m = txt.match(/viewBox="\s*([-\d.]+)[ ,]+([-\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
+      if (m) aspect = parseFloat(m[3]) / parseFloat(m[4]);
+    } catch (e) {}
+  }
+  const img = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+  if (!img) return null;
+  if (!url.toLowerCase().endsWith(".svg") && img.naturalWidth) aspect = img.naturalWidth / img.naturalHeight;
+  const W = 1600, H = Math.round(W / aspect);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(img, 0, 0, W, H);
+  // soft fabric-ish shading so flags don't look flat-printed
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "rgba(255,255,255,0.10)"); g.addColorStop(.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,0.16)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = S.renderer.capabilities.getMaxAnisotropy();
+  tex.userData = { aspect };
+  texCache[url] = tex;
+  return tex;
+}
+
+// ---------------------------------------------------------------- country meshes
+function subdivide(tri, maxDeg, out, depth) {
+  const [a, b, c] = tri;
+  const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  if (depth > 6 || Math.max(d(a, b), d(b, c), d(c, a)) <= maxDeg) { out.push(tri); return; }
+  const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const ab = m(a, b), bc = m(b, c), ca = m(c, a);
+  subdivide([a, ab, ca], maxDeg, out, depth + 1); subdivide([ab, b, bc], maxDeg, out, depth + 1);
+  subdivide([ca, bc, c], maxDeg, out, depth + 1); subdivide([ab, bc, ca], maxDeg, out, depth + 1);
+}
+function bboxOf(polys, lat0) {
+  const k = Math.cos(lat0 * Math.PI / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of polys) for (const [lon, lat] of p.outer) {
+    const x = lon * k; if (x < x0) x0 = x; if (x > x1) x1 = x; if (lat < y0) y0 = lat; if (lat > y1) y1 = lat;
+  }
+  return { x0, x1, y0, y1, k };
+}
+// Map lon/lat -> flag UV. Compromise between "stretch" and "cover" (geometric
+// mean of both aspects): the flag stays recognisable on long/thin countries.
+function uvMapper(bb, flagAspect) {
+  const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0);
+  const boxA = w / h, A = Math.sqrt(boxA * flagAspect);
+  let fw, fh;
+  if (boxA > A) { fw = w; fh = w / A; } else { fh = h; fw = h * A; }
+  const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+  return (lon, lat) => [0.5 + (lon * bb.k - cx) / fw, 0.5 + (lat - cy) / fh];
+}
+
+const wallVS = `
+  attribute float h; uniform float r0; uniform float r1; varying float vh;
+  void main(){ vh = h; vec3 p = position * mix(r0, r1, h); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
+const wallFS = `
+  uniform vec3 col; uniform float opacity; varying float vh;
+  void main(){ gl_FragColor = vec4(col * (0.55 + 0.6 * vh), opacity); }`;
+
+function buildCountry(item, flagTex) {
+  const group = new THREE.Group();
+  const aspect = flagTex ? flagTex.userData.aspect : 4 / 3;
+  const clusterPolys = item.polygons.filter(p => p.cluster);
+  const lat0 = item.focus_lat;
+  const mainMap = uvMapper(bboxOf(clusterPolys.length ? clusterPolys : item.polygons, lat0), aspect);
+  const pos = [], uv = [], fd = [];
+  const fc = dirLL(item.focus_lat, item.focus_lon);
+  const maxFd = Math.max(0.3, item.radius_deg) * Math.PI / 180;
+  const wallPos = [], wallH = [];
+  const outlines = [];
+  for (const poly of item.polygons) {
+    const map = poly.cluster ? mainMap : uvMapper(bboxOf([poly], lat0), aspect);
+    const contour = poly.outer.map(([x, y]) => new THREE.Vector2(x, y));
+    const holes = (poly.holes || []).map(h => h.map(([x, y]) => new THREE.Vector2(x, y)));
+    if (contour.length < 3) continue;
+    let tris;
+    try { tris = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (e) { continue; }
+    const all = contour.concat(...holes);
+    const span = Math.max(item.radius_deg / 18, 0.25);
+    for (const [i, j, k] of tris) {
+      const out = [];
+      subdivide([[all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y]], Math.min(1.2, span), out, 0);
+      for (const t of out) for (const [lon, lat] of t) {
+        const d = dirLL(lat, lon); pos.push(d.x, d.y, d.z); uv.push(...map(lon, lat));
+        fd.push(Math.min(1.6, Math.acos(Math.max(-1, Math.min(1, d.dot(fc)))) / maxFd));
+      }
+    }
+    for (const ring of [poly.outer, ...(poly.holes || [])]) {
+      const dirs = ring.map(([lon, lat]) => dirLL(lat, lon));
+      outlines.push(dirs.concat([dirs[0]]));
+      for (let a = 0; a < dirs.length; a++) {
+        const p = dirs[a], q = dirs[(a + 1) % dirs.length];
+        wallPos.push(p.x, p.y, p.z, q.x, q.y, q.z, q.x, q.y, q.z, p.x, p.y, p.z, q.x, q.y, q.z, p.x, p.y, p.z);
+        wallH.push(0, 0, 1, 0, 1, 1);
+      }
+    }
+  }
+  const topGeo = new THREE.BufferGeometry();
+  topGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  topGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  topGeo.setAttribute("fd", new THREE.Float32BufferAttribute(fd, 1));
+  const flood = { value: 2.0 };
+  // colour floods outward from the country's centre instead of popping on
+  const withFlood = (mat) => { mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlood = flood;
+    sh.vertexShader = "attribute float fd; varying float vFd;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vFd = fd;");
+    sh.fragmentShader = "uniform float uFlood; varying float vFd;\n" + sh.fragmentShader.replace("#include <dithering_fragment>",
+      "#include <dithering_fragment>\n gl_FragColor.a *= 1.0 - smoothstep(uFlood - 0.12, uFlood, vFd);");
+  }; return mat; };
+  const mk = (color, order, extra = {}) => new THREE.MeshBasicMaterial(Object.assign(
+    { color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }, extra));
+
+  const shadows = [0.5, 1.0].map((k, i) => {
+    const m = new THREE.Mesh(topGeo, mk(0x000000)); m.renderOrder = 5 + i; m.userData.k = k; group.add(m); return m;
+  });
+  const wallGeo = new THREE.BufferGeometry();
+  wallGeo.setAttribute("position", new THREE.Float32BufferAttribute(wallPos, 3));
+  wallGeo.setAttribute("h", new THREE.Float32BufferAttribute(wallH, 1));
+  const wallMat = new THREE.ShaderMaterial({
+    vertexShader: wallVS, fragmentShader: wallFS, transparent: true, depthTest: false, depthWrite: false,
+    side: THREE.DoubleSide, uniforms: { r0: { value: R }, r1: { value: R }, col: { value: new THREE.Color(0x2a2a2a) }, opacity: { value: 0 } },
+  });
+  const walls = new THREE.Mesh(wallGeo, wallMat); walls.renderOrder = 7; group.add(walls);
+  const white = new THREE.Mesh(topGeo, withFlood(mk(0xfff4d6))); white.renderOrder = 8; group.add(white);
+  const flag = new THREE.Mesh(topGeo, withFlood(mk(0xffffff, 0, flagTex ? { map: flagTex } : {}))); flag.renderOrder = 9; group.add(flag);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+  const lines = new THREE.Group();
+  for (const dirs of outlines) {
+    const g = new THREE.BufferGeometry().setFromPoints(dirs);
+    const l = new THREE.Line(g, lineMat); l.renderOrder = 10; l.userData.n = dirs.length; lines.add(l);
+  }
+  group.add(lines);
+  const ripples = [0, 1].map(() => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 128), new THREE.MeshBasicMaterial({
+      color: item.rank <= 3 ? 0xffd23a : 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    r.position.copy(fc.clone().multiplyScalar(R * 1.002)); r.lookAt(fc.clone().multiplyScalar(R * 2)); r.renderOrder = 11;
+    S.scene.add(r); return r;
+  });
+  group.visible = false;
+  S.scene.add(group);
+  // shadow offset direction: towards screen bottom-right ~= south-east on the globe
+  const c = dirLL(item.focus_lat, item.focus_lon);
+  const off = (deg) => new THREE.Quaternion().setFromUnitVectors(c, dirLL(item.focus_lat - deg, item.focus_lon + deg * 0.6 / Math.max(0.2, Math.cos(item.focus_lat * Math.PI / 180))));
+  return { group, shadows, walls, white, flag, lines, lineMat, off, flood, ripples,
+           lift: Math.min(0.03, Math.max(0.006, item.radius_deg * 0.0017)) };
+}
+
+function setReveal(cm, item, alpha, flagMix, liftT, drawP = 1, floodP = 1) {
+  cm.group.visible = alpha > 0.001 || drawP > 0.001;
+  for (const l of cm.lines.children) l.geometry.setDrawRange(0, Math.max(0, Math.floor(l.userData.n * clamp01(drawP))));
+  cm.flood.value = lerp(-0.15, 1.75, easeOut(floodP));
+  if (!cm.group.visible) return;
+  const top = R * (1 + cm.lift * liftT) + 0.0008;
+  for (const m of [cm.white, cm.flag]) m.scale.setScalar(top);
+  cm.lines.scale.setScalar(top * 1.0004);
+  cm.white.material.opacity = alpha * (1 - flagMix);
+  cm.flag.material.opacity = alpha * flagMix;
+  cm.lineMat.opacity = Math.max(alpha * 0.6, drawP > 0 && drawP < 1.6 ? 0.95 * (1 - smooth((drawP - 1) / 0.6)) + 0.6 * alpha : 0);
+  cm.walls.material.uniforms.r0.value = R * 1.0005;
+  cm.walls.material.uniforms.r1.value = top;
+  cm.walls.material.uniforms.opacity.value = alpha;
+  const shDeg = Math.max(0.05, item.radius_deg * 0.045) * liftT;
+  for (const s of cm.shadows) {
+    s.scale.setScalar(R * 1.0006);
+    s.quaternion.copy(cm.off(shDeg * s.userData.k));
+    s.material.opacity = alpha * 0.32 * liftT;
+  }
+}
+
+// ---------------------------------------------------------------- camera
+function fitDist(item, aspect) {
+  const tanV = Math.tan(S.camera.fov * Math.PI / 360), tanMin = Math.min(tanV, tanV * aspect);
+  const a = Math.min(70, item.radius_deg) * Math.PI / 180;
+  const d = R + R * Math.sin(a) * 1.0 / tanMin;
+  // cap: the globe always fills the frame; huge countries get cropped like the reference
+  return Math.min(5.3, Math.max(R + 0.32, d));
+}
+// camera state for an item: hp = hold progress 0..1 (slow push-in + drift)
+function camState(item, hp) {
+  const d0 = item._fit;
+  const visDeg = Math.max(2, item.radius_deg * 1.6);
+  return {
+    dir: dirLL(item.focus_lat, item.focus_lon + visDeg * 0.05 * hp),
+    dist: d0 * (1 - 0.045 * hp) + (d0 - R) * 0.0,
+    tilt: Math.min(16, Math.max(5, visDeg * 0.42)),
+  };
+}
+function applyCam(st) {
+  const [lat, lon] = llFromDir(st.dir);
+  const camLat = Math.max(-80, Math.min(80, lat - st.tilt));
+  S.camera.position.copy(dirLL(camLat, lon).multiplyScalar(st.dist));
+  // look slightly north of the target so the country sits under the heading
+  const h = st.dist - R;
+  const look = dirLL(Math.min(85, lat + h * 0.9), lon).multiplyScalar(R * 0.995);
+  S.camera.up.set(0, 1, 0);
+  S.camera.lookAt(look);
+  S.light.position.copy(S.camera.position).add(new THREE.Vector3(0, 2, 0));
+}
+function flight(a, b, t) {
+  const e = easeIO(t);
+  const ang = Math.acos(Math.max(-1, Math.min(1, a.dir.dot(b.dir)))) * 180 / Math.PI;
+  const hop = Math.min(2.6, ang / 28) * Math.sin(Math.PI * e);
+  return { dir: slerpDir(a.dir, b.dir, e), dist: lerp(a.dist, b.dist, e) + hop, tilt: lerp(a.tilt, b.tilt, e) };
+}
+
+// ---------------------------------------------------------------- HUD
+const fitCache = {};
+function fitText(el, maxW, base) {
+  const key = el.id + "|" + el.textContent;
+  if (fitCache[key]) { el.style.fontSize = fitCache[key] + "px"; return; }
+  let s = base; el.style.fontSize = s + "px";
+  el.style.display = "inline-block"; el.style.left = "auto"; el.style.right = "auto";
+  while (el.getBoundingClientRect().width > maxW && s > 20) { s -= 2; el.style.fontSize = s + "px"; }
+  el.style.display = ""; el.style.left = ""; el.style.right = "";
+  fitCache[key] = s;
+}
+function show(id, on) { $(id).style.display = on ? "" : "none"; }
+let lastHeading = "", lastRank = "";
+function setHeading(item) {
+  const tier = S.m.topic.tiers[item.tier] || "";
+  const txt = tier + " " + S.m.topic.noun;
+  if (txt !== lastHeading) {
+    $("heading").querySelector(".tier").textContent = tier;
+    $("heading").querySelector(".noun").textContent = S.m.topic.noun;
+    fitText($("heading"), 1000, 64);
+    lastHeading = txt;
+  }
+  const r = "#" + item.rank;
+  if (r !== lastRank) { $("rank").textContent = r; lastRank = r; }
+  $("rank").classList.toggle("gold", item.rank <= 3);
+}
+
+// ---------------------------------------------------------------- frame
+function renderAtTime(t) {
+  const m = S.m, items = m.items, n = items.length;
+  const outro = t >= m.outro_start;
+  // which shot is active (the one being flown to or held on)
+  let k = items.findIndex(it => t < it.leave);
+  if (k < 0) k = n - 1;
+  const it = items[k];
+
+  // camera
+  let st;
+  if (t < it.arrive) {
+    const prev = k === 0 ? S.spaceStart : camState(items[k - 1], 1);
+    st = flight(prev, camState(it, 0), (t - it.travel_start) / (it.arrive - it.travel_start));
+  } else if (!outro) {
+    st = camState(it, (t - it.arrive) / (it.leave - it.arrive));
+  } else {
+    const p = easeOut((t - m.outro_start) / (m.video.duration - m.outro_start));
+    const s1 = camState(it, 1);
+    st = { dir: s1.dir, dist: lerp(s1.dist, s1.dist + (s1.dist - R) * 0.22, p), tilt: s1.tilt };
+  }
+  applyCam(st);
+
+  // countries: rise as the camera lands, sink/fade while it leaves
+  for (let i = 0; i < n; i++) {
+    const c = items[i], cm = S.items[i];
+    const r = (t - (c.arrive - 0.32)) / 0.5;
+    const isLast = i === n - 1;
+    const f = isLast ? 0 : (t - c.leave) / 0.38;
+    const alpha = smooth(r) * (1 - smooth(f));
+    // build-up: border draws on -> colour floods out from the centre -> flag -> ripple
+    const drawP = f >= 1 ? 0 : (t - (c.arrive - 0.5)) / 0.42;
+    const floodP = (t - (c.arrive - 0.22)) / 0.45;
+    setReveal(cm, c, alpha, smooth((t - (c.arrive + 0.02)) / 0.45), easeBack(r) * (1 - smooth(f)), drawP, floodP);
+    cm.ripples.forEach((rp, j) => {
+      const rt = (t - (c.arrive + 0.05 + j * 0.22)) / (c.rank <= 3 ? 1.0 : 0.8);
+      const on = rt > 0 && rt < 1 && (j === 0 || c.rank <= 10);
+      rp.visible = on;
+      if (on) { rp.scale.setScalar(R * Math.max(0.25, c.radius_deg) * Math.PI / 180 * lerp(0.55, 1.25, easeOut(rt)));
+                rp.material.opacity = 0.42 * Math.pow(1 - rt, 1.5); }
+    });
+  }
+  // spotlight: the focused country's area is lit, the rest of the globe dims to ~60%
+  const sp = t < it.arrive ? smooth((t - (it.arrive - 0.35)) / 0.35) : (outro || k === n - 1 ? 1 : 1 - smooth((t - (it.leave - 0.1)) / 0.3));
+  S.spot.dir.value.copy(dirLL(it.focus_lat, it.focus_lon));
+  S.spot.rad.value = Math.max(1.2, it.radius_deg * 1.25) * Math.PI / 180;
+  S.spot.amt.value = sp * (t < items[0].arrive ? 0 : 1);
+  // clouds only in the establishing swoop, dissolve before the close-up
+  S.clouds.material.opacity = 0.7 * (1 - smooth((t - items[0].arrive * 0.35) / (items[0].arrive * 0.45)));
+  S.clouds.visible = S.clouds.material.opacity > 0.01;
+  S.clouds.rotation.y = t * 0.012;
+
+  // HUD
+  const introOn = t < items[0].arrive - 0.15;
+  show("intro", introOn);
+  if (introOn) {
+    const p = t / Math.max(0.01, items[0].arrive);
+    const out = smooth((t - (items[0].arrive - 0.45)) / 0.3);
+    $("intro").style.opacity = String(smooth(t / 0.18) * (1 - out));
+    $("intro").style.transform = `scale(${lerp(1.12, 1.0, easeOut(p * 2))})`;
+  }
+  const hudOn = t >= items[0].arrive - 0.45;
+  show("heading", hudOn); show("rank", hudOn);
+  if (hudOn) {
+    // number switches mid-flight to the shot we are flying to
+    let shown = it;
+    if (k > 0 && t < it.travel_start + (it.arrive - it.travel_start) * 0.35) shown = items[k - 1];
+    setHeading(shown);
+    const switchT = shown === it ? (k === 0 ? it.arrive - 0.45 : it.travel_start + (it.arrive - it.travel_start) * 0.35) : shown.travel_start;
+    const pp = clamp01((t - switchT) / 0.32);
+    const sc = shown.rank <= 3 ? lerp(1.6, 1.0, easeBack(pp)) : lerp(1.35, 1.0, easeBack(pp));
+    $("rank").style.transform = `scale(${sc})`;
+    $("rank").style.opacity = String(clamp01(pp * 3));
+    $("heading").style.opacity = String(k === 0 ? clamp01((t - (items[0].arrive - 0.45)) / 0.25) : 1);
+  }
+  // name + stat label
+  const la = smooth((t - (it.arrive - 0.05)) / 0.28) * (k === n - 1 ? 1 - smooth((t - m.outro_start) / 0.25) : 1 - smooth((t - (it.leave - 0.22)) / 0.2));
+  show("label", la > 0.01);
+  if (la > 0.01) {
+    if ($("lname").textContent !== it.name.toUpperCase()) {
+      $("lname").textContent = it.name.toUpperCase();
+      $("lstat").textContent = it.stat || "";
+      fitText($("lname"), 1000, 70);
+    }
+    $("label").style.opacity = String(la);
+    $("label").style.transform = `translateY(${lerp(40, 0, easeOut(la))}px)`;
+  }
+  // white flash when a top-3 country lands
+  let fl = 0;
+  for (const c of items) if (c.rank <= 3) { const d = t - c.arrive; if (d > -0.02 && d < 0.3) fl = Math.max(fl, (1 - d / 0.3) * 0.38); }
+  $("flash").style.opacity = String(fl);
+  // outro
+  const oa = smooth((t - (m.outro_start + 0.25)) / 0.35);
+  show("outro", oa > 0.01);
+  if (oa > 0.01) { $("outro").style.opacity = String(oa); $("outro").style.transform = `translateY(${lerp(30, 0, oa)}px)`; }
+
+  S.renderer.render(S.scene, S.camera);
+}
+
+// ---------------------------------------------------------------- thumbnail
+function renderThumbnail() {
+  const m = S.m, n = m.items.length;
+  $("hud").style.display = "none"; $("thumb").style.display = "block"; $("flash").style.opacity = "0";
+  // show the #3 country raised (keeps #1 a mystery), camera a bit wider
+  const idx = Math.max(0, n - 3), it = m.items[idx];
+  for (let i = 0; i < n; i++) setReveal(S.items[i], m.items[i], i === idx ? 1 : 0, 1, 1, i === idx ? 1 : 0, 1);
+  S.items.forEach(c => c.ripples.forEach(r => r.visible = false));
+  S.clouds.visible = false;
+  S.spot.dir.value.copy(dirLL(it.focus_lat, it.focus_lon)); S.spot.rad.value = Math.max(1.2, it.radius_deg * 1.25) * Math.PI / 180; S.spot.amt.value = 1;
+  const st = camState(it, 0.4);
+  applyCam(st);
+  $("th1").textContent = m.topic.intro1;
+  $("th2").textContent = m.topic.intro2;
+  fitText($("th1"), 1000, 70);
+  $("thbadge").textContent = "TOP " + n;
+  // shrink the big line until it fits in two lines
+  let s = 150; $("th2").style.fontSize = s + "px";
+  while ($("th2").getBoundingClientRect().height > 330 && s > 60) { s -= 4; $("th2").style.fontSize = s + "px"; }
+  S.renderer.render(S.scene, S.camera);
+}
+
+// ---------------------------------------------------------------- init
+async function init() {
+  const params = new URLSearchParams(location.search);
+  const m = await fetch(params.get("manifest") || "../temp/rank_manifest.json").then(r => r.json());
+  S.m = m;
+  const W = m.video.width, H = m.video.height;
+  $("stage").style.width = W + "px"; $("stage").style.height = H + "px";
+  const canvas = $("c");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  // supersampling: draw at ssaa x resolution, the browser downsamples into the 1080x1920 frame
+  const ss = Math.max(1, Math.min(2, m.video.ssaa || 1));
+  renderer.setPixelRatio(ss); renderer.setSize(W, H, true); renderer.setClearColor(0x02040a, 1);
+  S.renderer = renderer;
+  S.scene = new THREE.Scene();
+  S.camera = new THREE.PerspectiveCamera(38, W / H, 0.01, 200);
+
+  // lights: soft ambient + key light that follows the camera
+  S.scene.add(new THREE.AmbientLight(0xffffff, 1.55));
+  S.light = new THREE.DirectionalLight(0xffffff, 1.35); S.scene.add(S.light);
+
+  const earthTex = await loadTexture(m.earth_texture_web);
+  if (earthTex) earthTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const earthMat = new THREE.MeshPhongMaterial({ map: earthTex, color: earthTex ? 0xffffff : 0x1e4d8f, shininess: 6, specular: 0x111111 });
+  S.spot = { dir: { value: new THREE.Vector3(1, 0, 0) }, rad: { value: 0.2 }, amt: { value: 0 } };
+  earthMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSpotDir = S.spot.dir; sh.uniforms.uSpotRad = S.spot.rad; sh.uniforms.uSpotAmt = S.spot.amt;
+    sh.vertexShader = "varying vec3 vObjN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vObjN = normalize(position);");
+    sh.fragmentShader = "uniform vec3 uSpotDir; uniform float uSpotRad; uniform float uSpotAmt; varying vec3 vObjN;\n" +
+      sh.fragmentShader.replace("#include <dithering_fragment>", `#include <dithering_fragment>
+        float ang = acos(clamp(dot(normalize(vObjN), uSpotDir), -1.0, 1.0));
+        float inside = 1.0 - smoothstep(uSpotRad, uSpotRad * 1.8 + 0.02, ang);
+        gl_FragColor.rgb *= mix(1.0, mix(0.6, 1.14, inside), uSpotAmt);`);
+  };
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 192), earthMat);
+  S.scene.add(earth);
+  // procedural cloud layer (deterministic noise) for the establishing shot
+  const cc = document.createElement("canvas"); cc.width = 2048; cc.height = 1024;
+  const cx = cc.getContext("2d");
+  let cs = 11; const cr = () => (cs = (cs * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) {
+    const bx = cr() * 2048, by = 140 + cr() * 744, n = 6 + Math.floor(cr() * 10);
+    for (let j = 0; j < n; j++) {
+    const x = bx + (cr() - .5) * 160, y = by + (cr() - .5) * 50, rr = 18 + cr() * 46;
+    const g = cx.createRadialGradient(x, y, 0, x, y, rr);
+    g.addColorStop(0, "rgba(255,255,255,0.16)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    cx.fillStyle = g; cx.beginPath(); cx.ellipse(x, y, rr * 2.2, rr, 0, 0, Math.PI * 2); cx.fill();
+    }
+  }
+  const ctex = new THREE.CanvasTexture(cc); ctex.colorSpace = THREE.SRGBColorSpace;
+  S.clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 128, 128),
+    new THREE.MeshLambertMaterial({ map: ctex, transparent: true, opacity: 0.7, depthWrite: false }));
+  S.scene.add(S.clouds);
+  // atmosphere rim
+  const atm = new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 96, 96), new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "varying vec3 vN; void main(){ float i = pow(0.72 - dot(vN, vec3(0,0,1.0)), 3.0); gl_FragColor = vec4(0.35,0.65,1.0,1.0) * i; }",
+  }));
+  S.scene.add(atm);
+  // star field (deterministic)
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sp = []; for (let i = 0; i < 2500; i++) { const v = new THREE.Vector3(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(90); sp.push(v.x, v.y, v.z); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+  S.scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, sizeAttenuation: true, transparent: true, opacity: 0.8 })));
+
+  for (const it of m.items) it._fit = fitDist(it, W / H);
+  const flags = await Promise.all(m.items.map(it => loadFlag(it.flag_path_web)));
+  S.items = m.items.map((it, i) => buildCountry(it, flags[i]));
+
+  const first = m.items[0];
+  S.spaceStart = { dir: dirLL(first.focus_lat - 18, first.focus_lon - 75), dist: 9.0, tilt: 0 };
+  $("intro1").textContent = m.topic.intro1;
+  $("intro2").textContent = m.topic.intro2;
+  $("outro2").textContent = m.topic.source ? "Source: " + m.topic.source : "";
+  await document.fonts.ready;
+  fitText($("intro1"), 1000, 62);
+  // allow 2 lines for the big hook
+  $("intro2").style.whiteSpace = "normal"; $("intro2").style.padding = "0 50px";
+  renderAtTime(0);
+  await new Promise(r => setTimeout(r, 200));
+  window.renderAtTime = renderAtTime;
+  window.renderThumbnail = renderThumbnail;
+  window.__QUIZ_READY__ = true;
+}
+init().catch(err => { console.error(err); window.__QUIZ_ERROR__ = String(err && err.stack || err); });
+</script>
+</body>
+</html>

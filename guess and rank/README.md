@@ -72,3 +72,36 @@ Key fields:
 - Country shapes are simplified for performance.
 - Some tiny territories may be small/hard to see at quiz zoom.
 - This is a deterministic render pipeline (no Blender dependency).
+
+---
+
+## Autopilot: Guess + Rank Shorts (GitHub Actions)
+
+Workflow: `.github/workflows/guess-rank-shorts.yml` (2 uploads/day, round robin).
+
+| Run | Video |
+|-----|-------|
+| odd  | **Guess the country** — 10 countries by shape on the globe, countdown, flag reveal |
+| even | **Countries ranked by _topic_** — the LLM picks a trending topic and returns the top 25 as structured JSON; the camera flies from #25 up to #1 |
+
+```bash
+cd "guess and rank"
+python autopilot.py                                   # next kind in the rotation (uploads!)
+python autopilot.py --kind rank --topic population --dry-run
+python autopilot.py --kind rank --sample --preview 6  # offline, first 6 s only
+python check_frames.py rank 2 25 52 thumb             # stills of the last manifest
+```
+
+**Ranking pipeline** — `src/rank/`
+- `topics.py` curated trending topics (military, population, beauty, GDP, happiness, passports …) with least-recently-used rotation; the LLM may also propose a new trending one.
+- `llm.py` Gemini `responseSchema` structured output, Groq `json_schema` fallback; validated with pydantic in `ranking.py`.
+- `geo.py` resolves every country against Natural Earth 1:50m (`../data`), keeps island chains together (Indonesia, Japan) and leaves far territories (Alaska, French Guiana) out of the camera framing.
+- `web/rank.html` Three.js renderer: tiered heading (STRONG → … → GODLY), gold #1–3, raised flag with side walls and drop shadow, border draw-on → colour flood → ripple, spotlight lighting, great-circle camera flights, clouds in the opening swoop, SSAA.
+- `audio.py` music bed + synthesized whoosh/pop/impact SFX, ducking, loudness −14 LUFS.
+
+**Quality gate** — `src/publish/qa.py` checks dark/frozen frames, loudness and duration and writes a contact sheet; a broken render is never uploaded.
+
+**State** — `state/rotation.json` (last kind, used topics, history) and `state/quiz_state.json` (guess country rotation) are committed by the workflow.
+
+Env knobs: `KIND`, `RANK_TOPIC`, `RANK_COUNT` (25), `RENDER_FPS` (30), `RENDER_SSAA` (1.25), `MUSIC_VOL`, `YT_PRIVACY`, `GEMINI_MODEL`, `GROQ_MODEL`, `DRY_RUN`.
+Add more `.mp3` files to `assets/music/` and the ranking videos rotate between them.
