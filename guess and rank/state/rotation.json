@@ -2,7 +2,8 @@
   "last_kind": "rank",
   "used_rank_topics": [
     "military",
-    "food"
+    "food",
+    "happiness"
   ],
   "history": [
     {
@@ -17,6 +18,13 @@
       "kind": "rank",
       "title": "Top 28 Countries with the Best Food in the World \ud83c\udf55 #shorts",
       "video_id": "BWRsl28O6OE",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-12T08:35:46+00:00",
+      "kind": "rank",
+      "title": "Happiest Countries in the World Revealed \ud83d\ude0a #shorts",
+      "video_id": "QyqtAGbYmO0",
       "dry_run": false
     }
   ]
