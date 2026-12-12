@@ -1,7 +1,8 @@
 {
   "last_kind": "rank",
   "used_rank_topics": [
-    "military"
+    "military",
+    "food"
   ],
   "history": [
     {
@@ -9,6 +10,13 @@
       "kind": "rank",
       "title": "Top 28 Strongest Militaries in the World \u2694\ufe0f #shorts",
       "video_id": "fkV79VPmUE0",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-12T04:04:50+00:00",
+      "kind": "rank",
+      "title": "Top 28 Countries with the Best Food in the World \ud83c\udf55 #shorts",
+      "video_id": "BWRsl28O6OE",
       "dry_run": false
     }
   ]
