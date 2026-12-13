@@ -4,7 +4,8 @@ name: guess-rank-shorts
 # YouTube API quota units (1 upload = 1,600, 1 thumbnail = 50).
 on:
   schedule:
-    - cron: "17 6,13 * * *" # 12:02 PM and 07:02 PM NPT
+   - cron: '17 */3 * * *' # Runs every 3 hours at :02 past the hour in NPT
+
   workflow_dispatch:
     inputs:
       kind:
