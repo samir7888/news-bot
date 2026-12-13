@@ -5,7 +5,8 @@
     "food",
     "happiness",
     "beauty",
-    "gdp"
+    "gdp",
+    "tourism"
   ],
   "history": [
     {
@@ -41,6 +42,13 @@
       "kind": "rank",
       "title": "Top 28 Largest Economies in the World \ud83c\udf0d #shorts",
       "video_id": "RHzkUcmpckU",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-13T16:57:55+00:00",
+      "kind": "rank",
+      "title": "Most Visited Countries in the World \ud83c\udf0d #shorts",
+      "video_id": "x70qstWq5Hs",
       "dry_run": false
     }
   ]
