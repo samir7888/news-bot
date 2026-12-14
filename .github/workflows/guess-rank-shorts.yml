@@ -65,11 +65,13 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
 
-      - name: Cache background-removal model (rembg)
+      - name: Cache AI models (background removal + face check)
         uses: actions/cache@v4
         with:
-          path: ~/.rembg
-          key: rembg-u2net-v1
+          path: |
+            ~/.rembg
+            ~/.cache/geoshorts
+          key: ai-models-v2
 
       - name: Cache HD earth texture
         uses: actions/cache@v4

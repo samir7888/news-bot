@@ -105,3 +105,12 @@ python check_frames.py rank 2 25 52 thumb             # stills of the last manif
 
 Env knobs: `KIND`, `RANK_TOPIC`, `RANK_COUNT` (25), `RENDER_FPS` (30), `RENDER_SSAA` (1.25), `MUSIC_VOL`, `YT_PRIVACY`, `GEMINI_MODEL`, `GROQ_MODEL`, `DRY_RUN`.
 Add more `.mp3` files to `assets/music/` and the ranking videos rotate between them.
+
+### Photo verification (famous video)
+
+Image search can return anything (cats, random people), so no photo is used unless it proves who it is:
+1. the result's title / URL must contain the person's or thing's name (`Harry Kane`, not just `Kane`);
+2. for people the picture must contain 1-2 human faces (OpenCV ResNet-SSD detector, confidence >= 0.70; override with `FACE_CONF`) - cats, objects and team/crowd photos are rejected;
+3. safe-search is on, and the Wikipedia fallback must return the matching article (not a namesake).
+The log shows every rejection (`[images] reject ...`). If nothing verifies, that item is dropped; a run needs at least 6 countries with photos.
+Models (`~/.rembg`, `~/.cache/geoshorts`) are cached by the workflow.

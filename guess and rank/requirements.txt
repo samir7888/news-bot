@@ -14,3 +14,4 @@ google-auth>=2.23
 rembg>=2.0.50
 onnxruntime>=1.17
 ddgs>=9.0
+opencv-python-headless>=4.8,<5

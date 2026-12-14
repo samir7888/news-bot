@@ -15,6 +15,7 @@ import io
 import os
 import re
 import time
+import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
@@ -33,6 +34,127 @@ _session = None
 
 def _log(msg):
     print(f"[images] {msg}")
+
+
+# ----------------------------------------------------------------------------- verification
+# Image search happily returns cats and random people for a query. Nothing is used unless
+#   1. the result's title / URL really contains the person's (or thing's) name, and
+#   2. for people: the picture contains a human face (1-2 faces: no crowds, no cats).
+_NAME_STOP = {"jr", "sr", "junior", "senior", "the", "of", "de", "da", "do", "dos", "van", "von", "der", "el", "al", "bin",
+              "ibn", "le", "la", "di", "del", "and", "ii", "iii"}
+
+
+def _ascii(s: str) -> str:
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+
+
+def name_variants(item: dict) -> list[list[str]]:
+    """Token lists that identify the item: its display name and its Wikipedia title."""
+    out = []
+    for raw in (item.get("name"), re.sub(r"\(.*?\)", "", item.get("wikipedia_title") or "")):
+        toks = [t for t in _ascii(raw or "").split() if t not in _NAME_STOP and len(t) > 1]
+        if toks and toks not in out:
+            out.append(toks)
+    return out
+
+
+def title_matches(text: str, variants: list[list[str]]) -> bool:
+    """True if `text` contains a whole identifying name: all tokens for 1-2 token names,
+    first + last token for longer ones. 'Kane' alone does not match 'Harry Kane'."""
+    words = set(_ascii(text).split())
+    if not words:
+        return False
+    for toks in variants:
+        need = toks if len(toks) <= 2 else [toks[0], toks[-1]]
+        if all(t in words for t in need):
+            return True
+    return False
+
+
+_CASC = None
+_NET = None
+FACE_CONF = float(os.environ.get("FACE_CONF", 0.70))
+_MODEL_DIR = Path(os.environ.get("GEO_MODEL_DIR", Path.home() / ".cache" / "geoshorts"))
+_MODEL_URLS = {
+    "face.prototxt": "https://raw.githubusercontent.com/opencv/opencv/4.x/samples/dnn/face_detector/deploy.prototxt",
+    "face.caffemodel": "https://raw.githubusercontent.com/opencv/opencv_3rdparty/dnn_samples_face_detector_20170830/"
+                       "res10_300x300_ssd_iter_140000.caffemodel",
+}
+
+
+def _dnn():
+    """OpenCV's ResNet-SSD face detector (10 MB, downloaded once). Far fewer false positives
+    than Haar cascades: a portrait scores ~1.0, a cat ~0.4."""
+    global _NET
+    if _NET is None:
+        _NET = False
+        try:
+            import cv2
+            _MODEL_DIR.mkdir(parents=True, exist_ok=True)
+            for name, url in _MODEL_URLS.items():
+                f = _MODEL_DIR / name
+                if not f.exists() or f.stat().st_size < 1000:
+                    r = requests.get(url, timeout=90)
+                    r.raise_for_status()
+                    f.write_bytes(r.content)
+            _NET = cv2.dnn.readNetFromCaffe(str(_MODEL_DIR / "face.prototxt"), str(_MODEL_DIR / "face.caffemodel"))
+        except Exception as e:
+            _log(f"DNN face detector unavailable ({str(e)[:100]}); using strict Haar fallback")
+    return _NET or None
+
+
+def _haar():
+    global _CASC
+    if _CASC is None:
+        try:
+            import cv2
+            d = cv2.data.haarcascades
+            _CASC = [cv2.CascadeClassifier(d + f) for f in
+                     ("haarcascade_frontalface_default.xml", "haarcascade_frontalface_alt2.xml")]
+            if any(c.empty() for c in _CASC):
+                _CASC = []
+        except Exception as e:
+            _log(f"face detection unavailable: {e}")
+            _CASC = []
+    return _CASC
+
+
+def _flat_rgb(im: Image.Image):
+    import numpy as np
+    flat = Image.new("RGB", im.size, (128, 128, 128))
+    base = im.convert("RGBA")
+    flat.paste(base, mask=base.getchannel("A"))
+    return np.asarray(flat)
+
+
+def count_faces(im: Image.Image) -> int | None:
+    """Number of human faces (None if no detector could be loaded). Scans the whole picture and
+    its upper half, because full-body renders have small faces."""
+    import cv2
+    rgb = _flat_rgb(im)
+    h = rgb.shape[0]
+    views = [rgb, rgb[: int(h * 0.5)]]
+    net = _dnn()
+    if net is not None:
+        best = 0
+        for v in views:
+            bgr = cv2.cvtColor(v, cv2.COLOR_RGB2BGR)
+            blob = cv2.dnn.blobFromImage(cv2.resize(bgr, (300, 300)), 1.0, (300, 300), (104.0, 177.0, 123.0))
+            net.setInput(blob)
+            det = net.forward()[0, 0]
+            best = max(best, int(sum(1 for d in det if d[2] >= FACE_CONF)))
+        return best
+    cas = _haar()
+    if not cas:
+        return None
+    best = 0
+    for v in views:
+        g = cv2.equalizeHist(cv2.cvtColor(v, cv2.COLOR_RGB2GRAY))
+        ms = (max(36, g.shape[1] // 16),) * 2
+        # strict: both cascades must agree (single cascades fire on cats and textures)
+        best = max(best, min(len(c.detectMultiScale(g, 1.1, 7, minSize=ms)) for c in cas))
+    return best
 
 
 # ----------------------------------------------------------------------------- download
@@ -134,15 +256,17 @@ def _ddg_queries(item: dict, cat: dict) -> list[tuple[str, str | None]]:
     if kind == "card":
         return [(f"{item['name']} {cat['img']}", None)]
     tail = cat.get("img", "png")
-    return [(f"{base} {tail}", "transparent"),
-            (f"{item['name']} png", "transparent"),
-            (f"{base} portrait" if kind == "person" else f"{base} photo", "photo")]
+    quoted = f'"{item["name"]}"'
+    return [(f"{quoted} {tail}", "transparent"),
+            (f"{base} {tail}", "transparent"),
+            (f"{quoted} png", "transparent"),
+            (f"{quoted} portrait" if kind == "person" else f"{quoted} photo", "photo")]
 
 
 def _ddg_candidates(query: str, type_image: str | None):
     try:
         from ddgs import DDGS
-        kw = dict(region="us-en", safesearch="off", max_results=MAX_CANDIDATES * 2, size="Large")
+        kw = dict(region="us-en", safesearch="on", max_results=MAX_CANDIDATES * 2, size="Large")
         if type_image:
             kw["type_image"] = type_image
         res = DDGS().images(query, **kw) or []
@@ -155,13 +279,36 @@ def _ddg_candidates(query: str, type_image: str | None):
         if url and min(w, h) >= MIN_SHORT_SIDE:
             out.append(r)
     out.sort(key=lambda r: -min(int(r.get("width") or 0), int(r.get("height") or 0)))
-    return out[:MAX_CANDIDATES]
+    return out
+
+
+def _faces_ok(im: Image.Image, kind: str, lo: int, hi: int, what: str) -> bool:
+    """People must show 1-2 human faces; other kinds are not checked."""
+    if kind != "person":
+        return True
+    n = count_faces(im)
+    if n is None:
+        return True
+    if not (lo <= n <= hi):
+        _log(f"  reject {what}: {n} faces (need {lo}-{hi})")
+        return False
+    return True
 
 
 def _from_ddg(item: dict, cat: dict) -> Image.Image | None:
     kind = cat["kind"]
+    variants = name_variants(item)
+    tried = 0
     for query, typ in _ddg_queries(item, cat):
-        for r in _ddg_candidates(query, typ):
+        cands = _ddg_candidates(query, typ)
+        good = []
+        for r in cands:
+            label = f"{r.get('title', '')} {r.get('url', '')} {r.get('image', '')}"
+            if title_matches(label, variants):
+                good.append(r)
+        _log(f"  ddg {query!r} [{typ or 'any'}]: {len(cands)} results, {len(good)} name-verified")
+        for r in good[:MAX_CANDIDATES]:
+            tried += 1
             im = _download(r["image"])
             if im is None or not _good_size(im):
                 continue
@@ -169,8 +316,10 @@ def _from_ddg(item: dict, cat: dict) -> Image.Image | None:
                 return card(im)
             if typ == "transparent" and transparent_ratio(im) > 0.12:
                 rgba = im.convert("RGBA")
-                if 0.06 < _subject_area(rgba) < 0.95:
+                if 0.06 < _subject_area(rgba) < 0.95 and _faces_ok(rgba, kind, 1, 2, str(r.get("title"))[:50]):
                     return sticker(rgba)
+                continue
+            if not _faces_ok(im, kind, 1, 2, str(r.get("title"))[:50]):
                 continue
             cut = _rembg(im)
             if cut is not None and 0.08 < _subject_area(cut) < 0.9:
@@ -179,39 +328,43 @@ def _from_ddg(item: dict, cat: dict) -> Image.Image | None:
     return None
 
 
-def _wiki_image_url(title: str) -> str | None:
-    try:
-        r = requests.get("https://en.wikipedia.org/w/api.php", headers=WIKI_UA, timeout=TIMEOUT, params={
-            "action": "query", "format": "json", "redirects": 1, "prop": "pageimages",
-            "piprop": "original|thumbnail", "pithumbsize": 1400, "titles": title})
-        pages = (r.json().get("query") or {}).get("pages") or {}
-        for p in pages.values():
+def _wiki_image(item: dict) -> tuple[str | None, str]:
+    """Main image of the right article: the title must really match the item (no wrong namesakes)."""
+    variants = name_variants(item)
+    title = item.get("wikipedia_title") or item["name"]
+    base = {"action": "query", "format": "json", "redirects": 1, "prop": "pageimages|description",
+            "piprop": "original|thumbnail", "pithumbsize": 1400}
+    attempts = [dict(base, titles=title), dict(base, generator="search", gsrsearch=title, gsrlimit=3)]
+    for params in attempts:
+        try:
+            r = requests.get("https://en.wikipedia.org/w/api.php", headers=WIKI_UA, timeout=TIMEOUT, params=params)
+            pages = list(((r.json().get("query") or {}).get("pages") or {}).values())
+        except Exception as e:
+            _log(f"  wikipedia lookup failed ({title!r}): {str(e)[:100]}")
+            continue
+        pages.sort(key=lambda p: p.get("index", 0))
+        for p in pages:
             src = (p.get("original") or p.get("thumbnail") or {}).get("source")
-            if src:
-                return src
-        # fall back to search when the exact title is off
-        r = requests.get("https://en.wikipedia.org/w/api.php", headers=WIKI_UA, timeout=TIMEOUT, params={
-            "action": "query", "format": "json", "redirects": 1, "prop": "pageimages", "piprop": "original|thumbnail",
-            "pithumbsize": 1400, "generator": "search", "gsrsearch": title, "gsrlimit": 1})
-        pages = (r.json().get("query") or {}).get("pages") or {}
-        for p in pages.values():
-            src = (p.get("original") or p.get("thumbnail") or {}).get("source")
-            if src:
-                return src
-    except Exception as e:
-        _log(f"wikipedia lookup failed ({title!r}): {str(e)[:100]}")
-    return None
+            if not src or "disambiguation" in (p.get("description") or "").lower():
+                continue
+            if title_matches(p.get("title", ""), variants):
+                return src, p.get("title", "")
+            _log(f"  wikipedia: page {p.get('title')!r} does not match {item['name']!r} - skipped")
+    return None, ""
 
 
 def _from_wikipedia(item: dict, cat: dict) -> Image.Image | None:
-    url = _wiki_image_url(item.get("wikipedia_title") or item["name"])
+    url, page = _wiki_image(item)
     im = _download(url, WIKI_UA) if url else None
     if im is None or not _good_size(im):
         return None
     if cat["kind"] == "card":
         return card(im)
     if transparent_ratio(im) > 0.12:
-        return sticker(im.convert("RGBA"))
+        rgba = im.convert("RGBA")
+        return sticker(rgba) if _faces_ok(rgba, cat["kind"], 0, 3, page) else None
+    if not _faces_ok(im, cat["kind"], 0, 3, page):     # trusted identity; only reject crowds / team photos
+        return None
     cut = _rembg(im)
     if cut is not None and 0.05 < _subject_area(cut) < 0.92:
         return sticker(cut)
