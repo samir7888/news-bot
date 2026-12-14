@@ -1,5 +1,5 @@
 name: guess-rank-shorts
-# Round robin: "Guess the country" <-> "Countries ranked by <trending topic>".
+# Round robin: "Guess the country" -> "Countries ranked by <topic>" -> "Famous <things> from each country".
 # 2 uploads/day here + 3/day from map-shorts = ~8,250 of the default 10,000
 # YouTube API quota units (1 upload = 1,600, 1 thumbnail = 50).
 on:
@@ -9,13 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: "auto (next in rotation), guess or rank"
+        description: "auto (next in rotation), guess, rank or famous"
         required: false
         default: auto
         type: choice
-        options: [auto, guess, rank]
+        options: [auto, guess, rank, famous]
       topic:
         description: "Optional ranking topic, e.g. population, beauty, 'Best Beaches'"
+        required: false
+      category:
+        description: "Famous-things category: footballers, actors, singers, movies, songs, landmarks, foods, brands, richest, leaders ... or any text"
         required: false
       dry_run:
         description: "Render only, don't upload"
@@ -62,6 +65,12 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
 
+      - name: Cache background-removal model (rembg)
+        uses: actions/cache@v4
+        with:
+          path: ~/.rembg
+          key: rembg-u2net-v1
+
       - name: Cache HD earth texture
         uses: actions/cache@v4
         with:
@@ -74,6 +83,7 @@ jobs:
         env:
           KIND: ${{ github.event.inputs.kind || 'auto' }}
           RANK_TOPIC: ${{ github.event.inputs.topic }}
+          FAMOUS_CATEGORY: ${{ github.event.inputs.category }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           RENDER_FPS: "30"
           RENDER_SSAA: "1.25"

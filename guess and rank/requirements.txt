@@ -11,3 +11,6 @@ pytest>=8.0
 
 google-api-python-client>=2.100
 google-auth>=2.23
+rembg>=2.0.50
+onnxruntime>=1.17
+ddgs>=9.0

@@ -14,7 +14,8 @@ from src.rendering.web_renderer import serve_directory
 ROOT = Path(__file__).resolve().parent
 kind, times = sys.argv[1], sys.argv[2:]
 page_path = {"rank": "web/rank.html?manifest=/temp/rank_manifest.json",
-             "guess": "web/index.html?manifest=/temp/render_manifest.json"}[kind]
+             "guess": "web/index.html?manifest=/temp/render_manifest.json",
+             "famous": "web/famous.html?manifest=/temp/famous_manifest.json"}[kind]
 out = ROOT / "temp" / "check"; out.mkdir(parents=True, exist_ok=True)
 with serve_directory(ROOT) as base, sync_playwright() as p:
     page = _launch(p).new_context(viewport={"width": 1080, "height": 1920}).new_page()

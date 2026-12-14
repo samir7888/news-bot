@@ -26,6 +26,7 @@ os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 
 STATE = ROOT / "state" / "rotation.json"
+KINDS = ["guess", "rank", "famous"]   # round-robin order
 OUT = ROOT / "output"
 TEMP = ROOT / "temp"
 
@@ -140,6 +141,60 @@ def make_rank(args, st) -> dict:
             "tags": tags, "topic_id": out.topic_id, "qa": qa, "count": n}
 
 
+# --------------------------------------------------------------------------- famous
+def make_famous(args, st) -> dict:
+    from src.famous import content, topics
+    from src.geography.flag_manager import FlagManager
+    from src.rank import audio
+    from src.rank.geo import CountryIndex
+    from src.rendering.capture import render_video
+    from src.publish.qa import run_qa
+
+    fs = content.load_state()
+    cat = topics.pick(fs["order"], args.category)
+    part = fs["parts"].get(cat["id"], 0) + 1
+    n_countries = int(os.environ.get("FAMOUS_COUNTRIES", args.count if args.count != 25 else 14))
+    print(f"[famous] category: {cat['plural']} ({cat['id']}), part {part}, {n_countries} countries")
+    out = content.sample() if args.sample else content.fetch(cat, n_countries, fs)
+
+    TEMP.mkdir(exist_ok=True)
+    img_dir = TEMP / "famous_img"
+    m = content.build_manifest(out, cat, part, n_countries, CountryIndex(), FlagManager("assets/flags"), img_dir, web,
+                               fps=int(os.environ.get("RENDER_FPS", 30)))
+    m["video"]["ssaa"] = float(os.environ.get("RENDER_SSAA", 1.0))
+    m["earth_texture_web"] = web(ensure_hd_texture())
+    for it in m["items"]:
+        it["flag_path_web"] = web(it.get("flag_path"))
+    (TEMP / "famous_manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    print(f"[famous] {len(m['items'])} countries, {sum(len(i['people']) for i in m['items'])} photos, "
+          f"{m['video']['duration']:.1f}s")
+
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M")
+    silent, thumb = TEMP / "famous_silent.mp4", OUT / f"famous_{stamp}_thumb.jpg"
+    OUT.mkdir(exist_ok=True)
+    dur = min(m["video"]["duration"], args.preview) if args.preview else m["video"]["duration"]
+    render_video(ROOT, "web/famous.html?manifest=/temp/famous_manifest.json", 1080, 1920, m["video"]["fps"], dur,
+                 silent, qa_dir=TEMP / "qa_famous", thumb_path=thumb)
+    sfx = audio.build_sfx_wav(audio.famous_sfx_events(m), dur, TEMP / "famous_sfx.wav", TEMP / "sfx")
+    music = audio.pick_music(ROOT / "assets" / "music", stamp)
+    final = OUT / f"famous_{cat['id']}_p{part}_{stamp}.mp4"
+    audio.final_mix(silent, music, sfx, final, music_vol=float(os.environ.get("MUSIC_VOL", 0.5)))
+    qa = run_qa(final, TEMP / "qa_famous", dur)
+
+    shown = [(it["name"], [p["name"] for p in it["people"]]) for it in m["items"]]
+    lines = "\n".join(f"{c}: {', '.join(ps)}" for c, ps in shown)
+    title = content.title_for(out, cat, part)
+    desc = (f"{out.youtube_description.strip()}\n\nIn this video:\n{lines}\n\n"
+            f"Who did we miss? Comment your country's famous {cat['label'].lower()}!\n\n"
+            f"#shorts #geography #{cat['id'].replace('_', '')} #countries #famous")
+    tags = list(dict.fromkeys([t.lower().strip() for t in out.tags if t.strip()] +
+                              ["shorts", "geography", "countries", "famous", cat["plural"].lower(), "world map"]))
+    used = fs["used"].setdefault(cat["id"], [])
+    used += [p["name"] for it in m["items"] for p in it["people"]]
+    return {"kind": "famous", "video": final, "thumb": thumb, "title": title, "description": desc, "tags": tags,
+            "qa": qa, "count": len(m["items"]), "_famous": (fs, cat["id"], part)}
+
+
 # --------------------------------------------------------------------------- guess
 GUESS_TITLES = [
     "Guess the Country by Its Shape 🌍 Can You Get {n}/{n}?",
@@ -205,7 +260,9 @@ def make_guess(args, st) -> dict:
 # --------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--kind", default=os.environ.get("KIND", "auto"), choices=["auto", "guess", "rank"])
+    ap.add_argument("--kind", default=os.environ.get("KIND", "auto"), choices=["auto", "guess", "rank", "famous"])
+    ap.add_argument("--category", default=os.environ.get("FAMOUS_CATEGORY") or None,
+                    help="force a 'famous' category (footballers, actors, singers, movies, landmarks, ... or free text)")
     ap.add_argument("--topic", default=os.environ.get("RANK_TOPIC") or None, help="force a ranking topic (id or text)")
     ap.add_argument("--count", type=int, default=25)
     ap.add_argument("--sample", action="store_true", help="offline built-in military ranking (no LLM)")
@@ -216,10 +273,10 @@ def main():
     st = load_state()
     kind = args.kind
     if kind == "auto":
-        kind = "rank" if st.get("last_kind") == "guess" else "guess"
+        kind = KINDS[(KINDS.index(st["last_kind"]) + 1) % len(KINDS)] if st.get("last_kind") in KINDS else KINDS[0]
     print(f"[autopilot] kind={kind} (last={st.get('last_kind')}) dry_run={args.dry_run}")
 
-    res = make_rank(args, st) if kind == "rank" else make_guess(args, st)
+    res = {"rank": make_rank, "famous": make_famous, "guess": make_guess}[kind](args, st)
     print(f"[autopilot] video: {res['video']}\n[autopilot] thumb: {res['thumb']}\n[autopilot] title: {res['title']}")
 
     vid = None
@@ -233,6 +290,12 @@ def main():
         st["last_kind"] = kind
         if kind == "rank":
             st["used_rank_topics"] = [t for t in st["used_rank_topics"] if t != res["topic_id"]] + [res["topic_id"]]
+        if kind == "famous":
+            from src.famous import content
+            fs, cid, part = res["_famous"]
+            fs["parts"][cid] = part
+            fs["order"] = [c for c in fs["order"] if c != cid] + [cid]
+            content.save_state(fs)
         st["history"].append({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "kind": kind,
                               "title": res["title"], "video_id": vid, "dry_run": bool(args.dry_run)})
         save_state(st)

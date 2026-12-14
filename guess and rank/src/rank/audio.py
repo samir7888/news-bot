@@ -118,3 +118,16 @@ def final_mix(video_in: Path, music: Path | None, sfx_wav: Path | None, out: Pat
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{dur:.3f}", "-movflags", "+faststart", str(out)]
     subprocess.run(cmd, check=True)
     return out
+
+
+def famous_sfx_events(manifest: dict) -> list[tuple[float, str, float]]:
+    """Whoosh per flight, a pop for every sticker that pops out, impact on the finale country."""
+    ev = []
+    items = manifest["items"]
+    for k, it in enumerate(items):
+        ev.append((0.0, "swoop", 0.5) if k == 0 else (it["travel_start"] + 0.05, "whoosh", 0.4))
+        for j, _ in enumerate(it["people"]):
+            ev.append((it["arrive"] + 0.08 + j * 0.13, "pop", 0.45))
+        if k == len(items) - 1:
+            ev.append((it["arrive"] - 0.02, "impact", 0.7))
+    return ev
