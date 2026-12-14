@@ -1,11 +1,13 @@
 {
  "order": [
   "footballers",
-  "actors"
+  "actors",
+  "singers"
  ],
  "parts": {
   "footballers": 1,
-  "actors": 1
+  "actors": 1,
+  "singers": 1
  },
  "used": {
   "footballers": [
@@ -57,6 +59,33 @@
    "Chris Hemsworth",
    "Sean Connery",
    "Ewan McGregor"
+  ],
+  "singers": [
+   "Björk",
+   "Tyla",
+   "Kygo",
+   "Alan Walker",
+   "Burna Boy",
+   "Wizkid",
+   "Avicii",
+   "Zara Larsson",
+   "Bob Marley",
+   "Sean Paul",
+   "Jungkook",
+   "Psy",
+   "Anitta",
+   "Gilberto Gil",
+   "Rosalía",
+   "Julio Iglesias",
+   "David Guetta",
+   "Édith Piaf",
+   "Till Lindemann",
+   "Klaus Meine",
+   "Kylie Minogue",
+   "Sia",
+   "Shakira",
+   "J Balvin",
+   "Rihanna"
   ]
  }
 }
