@@ -1,9 +1,11 @@
 {
  "order": [
-  "footballers"
+  "footballers",
+  "actors"
  ],
  "parts": {
-  "footballers": 1
+  "footballers": 1,
+  "actors": 1
  },
  "used": {
   "footballers": [
@@ -28,6 +30,33 @@
    "Andrea Pirlo",
    "Zinedine Zidane",
    "Kylian Mbappé"
+  ],
+  "actors": [
+   "Lupita Nyong'o",
+   "Alexander Skarsgård",
+   "Alicia Vikander",
+   "Michelle Yeoh",
+   "Arnold Schwarzenegger",
+   "Christoph Waltz",
+   "Sofía Vergara",
+   "Song Kang-ho",
+   "Lee Jung-jae",
+   "Salma Hayek",
+   "Gael García Bernal",
+   "Charlize Theron",
+   "Javier Bardem",
+   "Penélope Cruz",
+   "Jackie Chan",
+   "Gong Li",
+   "Marion Cotillard",
+   "Jean Reno",
+   "Ryan Reynolds",
+   "Keanu Reeves",
+   "Hugh Jackman",
+   "Margot Robbie",
+   "Chris Hemsworth",
+   "Sean Connery",
+   "Ewan McGregor"
   ]
  }
 }
