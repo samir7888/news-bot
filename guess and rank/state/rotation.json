@@ -1,12 +1,13 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
     "happiness",
     "beauty",
     "gdp",
-    "tourism"
+    "tourism",
+    "passport"
   ],
   "history": [
     {
@@ -78,6 +79,14 @@
       "title": "Most Famous Footballers From Each Country (Part 2) \u26bd #shorts",
       "video_id": "PeME0snHujw",
       "facebook_id": "2565016687241521",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-15T06:52:51+00:00",
+      "kind": "rank",
+      "title": "Most Powerful Passports in the World \ud83d\udec2 #shorts",
+      "video_id": "QiIVhd8UdRE",
+      "facebook_id": "1952414715927469",
       "dry_run": false
     }
   ]
