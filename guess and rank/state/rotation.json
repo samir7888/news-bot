@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -87,6 +87,14 @@
       "title": "Most Powerful Passports in the World \ud83d\udec2 #shorts",
       "video_id": "QiIVhd8UdRE",
       "facebook_id": "1952414715927469",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-15T10:47:41+00:00",
+      "kind": "famous",
+      "title": "The Richest Person in Every Country! \ud83d\udcb0 (Part 1) #shorts",
+      "video_id": "6B49tKulGNc",
+      "facebook_id": "1822235695665345",
       "dry_run": false
     }
   ]

@@ -2,12 +2,14 @@
  "order": [
   "actors",
   "singers",
-  "footballers"
+  "footballers",
+  "richest"
  ],
  "parts": {
   "footballers": 1,
   "actors": 1,
-  "singers": 1
+  "singers": 1,
+  "richest": 1
  },
  "used": {
   "footballers": [
@@ -87,6 +89,25 @@
    "Shakira",
    "J Balvin",
    "Rihanna"
+  ],
+  "richest": [
+   "Aliko Dangote",
+   "Johann Rupert",
+   "Eduardo Saverin",
+   "Jorge Paulo Lemann",
+   "Giorgio Armani",
+   "Tadashi Yanai",
+   "Masayoshi Son",
+   "Amancio Ortega",
+   "Carlos Slim",
+   "Dieter Schwarz",
+   "James Dyson",
+   "Jim Ratcliffe",
+   "Gautam Adani",
+   "Bernard Arnault",
+   "Elon Musk",
+   "Jeff Bezos",
+   "Bill Gates"
   ]
  }
 }
