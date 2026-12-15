@@ -1,11 +1,11 @@
 {
  "order": [
-  "footballers",
   "actors",
-  "singers"
+  "singers",
+  "footballers"
  ],
  "parts": {
-  "footballers": 1,
+  "footballers": 2,
   "actors": 1,
   "singers": 1
  },
@@ -31,7 +31,29 @@
    "Paolo Maldini",
    "Andrea Pirlo",
    "Zinedine Zidane",
-   "Kylian Mbappé"
+   "Kylian Mbappé",
+   "Chris Wood",
+   "Riyad Mahrez",
+   "Victor Osimhen",
+   "Jay-Jay Okocha",
+   "Keisuke Honda",
+   "James Rodriguez",
+   "Radamel Falcao",
+   "Didier Drogba",
+   "Yaya Toure",
+   "Zlatan Ibrahimovic",
+   "Sadio Mane",
+   "Luis Suarez",
+   "Diego Forlan",
+   "Arjen Robben",
+   "Manuel Neuer",
+   "Toni Kroos",
+   "Wayne Rooney",
+   "Jude Bellingham",
+   "Thierry Henry",
+   "Karim Benzema",
+   "Cristiano Ronaldo",
+   "Eusebio"
   ],
   "actors": [
    "Lupita Nyong'o",
