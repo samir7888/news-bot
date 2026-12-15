@@ -1,4 +1,4 @@
-"""YouTube upload (same OAuth secrets as the mapbot workflow)."""
+"""YouTube upload (OAuth refresh-token flow; secrets CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN)."""
 import os
 
 from google.oauth2.credentials import Credentials

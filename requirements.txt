@@ -1,7 +1,0 @@
-requests
-edge-tts
-pillow
-numpy
-skia-python
-google-api-python-client
-google-auth

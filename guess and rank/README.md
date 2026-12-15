@@ -77,7 +77,7 @@ Key fields:
 
 ## Autopilot: Guess + Rank Shorts (GitHub Actions)
 
-Workflow: `.github/workflows/guess-rank-shorts.yml` (2 uploads/day, round robin).
+Workflow: `.github/workflows/guess-rank-shorts.yml` (2 runs/day, round robin guess -> rank -> famous; every video goes to YouTube Shorts **and** a Facebook Page Reel).
 
 | Run | Video |
 |-----|-------|
@@ -95,7 +95,7 @@ python check_frames.py rank 2 25 52 thumb             # stills of the last manif
 **Ranking pipeline** — `src/rank/`
 - `topics.py` curated trending topics (military, population, beauty, GDP, happiness, passports …) with least-recently-used rotation; the LLM may also propose a new trending one.
 - `llm.py` Gemini `responseSchema` structured output, Groq `json_schema` fallback; validated with pydantic in `ranking.py`.
-- `geo.py` resolves every country against Natural Earth 1:50m (`../data`), keeps island chains together (Indonesia, Japan) and leaves far territories (Alaska, French Guiana) out of the camera framing.
+- `geo.py` resolves every country against Natural Earth 1:50m (`data/ne_50m_countries.geojson`), keeps island chains together (Indonesia, Japan) and leaves far territories (Alaska, French Guiana) out of the camera framing.
 - `web/rank.html` Three.js renderer: tiered heading (STRONG → … → GODLY), gold #1–3, raised flag with side walls and drop shadow, border draw-on → colour flood → ripple, spotlight lighting, great-circle camera flights, clouds in the opening swoop, SSAA.
 - `audio.py` music bed + synthesized whoosh/pop/impact SFX, ducking, loudness −14 LUFS.
 
@@ -114,3 +114,75 @@ Image search can return anything (cats, random people), so no photo is used unle
 3. safe-search is on, and the Wikipedia fallback must return the matching article (not a namesake).
 The log shows every rejection (`[images] reject ...`). If nothing verifies, that item is dropped; a run needs at least 6 countries with photos.
 Models (`~/.rembg`, `~/.cache/geoshorts`) are cached by the workflow.
+
+
+---
+
+## Facebook Reels
+
+Every video is also posted as a **Reel on your Facebook Page** (`src/publish/facebook.py`, Graph API `video_reels`).
+YouTube and Facebook are independent: if one fails (YouTube quota, expired Facebook token) the other still posts,
+the rotation moves on, and the run is marked failed so you notice. No Facebook secrets = YouTube only.
+
+**Caption (= YouTube title + description, adapted for Facebook):** Reels have no separate title field, so the
+title is the first line of the caption (the part people see before "see more"), then the description, a
+call to action (`FB_CTA`) and at most 6 hashtags (`#Reels` last). `#shorts` is removed.
+
+### Keys to add (GitHub -> Settings -> Secrets and variables -> Actions)
+
+| Secret (Settings -> Secrets) | Required | What |
+|--------|----------|------|
+| `FB_PAGE_ID` | yes | numeric ID of your Facebook Page |
+| `FB_PAGE_ACCESS_TOKEN` | yes | Page access token that does not expire |
+
+Optional **Variables** (Settings -> Secrets and variables -> Actions -> *Variables* tab; leave unset for the defaults):
+
+| Variable | Default | What |
+|----------|---------|------|
+| `FB_CTA` | "Follow this page for new world-map videos every day!" | call-to-action line of the caption; `none` removes it |
+| `FB_API_VERSION` | `v23.0` | Graph API version (bump it if Meta retires this one) |
+| `FB_ENABLED` | on | set to `0` to pause Facebook posting without deleting the secrets |
+
+### How to get `FB_PAGE_ID` and `FB_PAGE_ACCESS_TOKEN` (about 10 minutes, once)
+
+1. **Create a Meta app.** Go to <https://developers.facebook.com> -> *My Apps* -> *Create App*, log in with the
+   Facebook account that is an **admin of the Page**. Name it anything; for the use case pick **Other**
+   (then app type **Business**), or "Manage everything on your Page" if Meta offers it.
+2. **Copy the app keys.** App dashboard -> *App settings* -> *Basic*: note the **App ID** and click *Show* next to the
+   **App Secret**. While you are here fill in a *Privacy Policy URL* (any public page works) and pick a *Category*;
+   you need that for step 6.
+3. **Make a short-lived user token.** Open <https://developers.facebook.com/tools/explorer>.
+   Choose your app, *User or Page* = **User Token**, then *Add a Permission* and tick:
+   `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `publish_video`
+   (also `business_management` if the Page belongs to a Business portfolio). Click **Generate Access Token**.
+   In the Facebook popup choose **Edit settings / Opt in to current Pages -> tick your Page** -> Continue -> Done.
+   Copy the token (it lasts about an hour).
+4. **Turn it into the two secrets.** On your computer (`pip install requests`), run
+
+   ```bash
+   python get_facebook_token.py
+   ```
+
+   and paste the App ID, App Secret and the short token. It exchanges it for a long-lived token, lists your Pages,
+   checks with Facebook that the Page token **never expires** and has the right permissions, then prints
+   `FB_PAGE_ID` and `FB_PAGE_ACCESS_TOKEN`.
+5. **Add both as repository secrets** (names exactly as above).
+6. **Switch the app to Live.** App dashboard -> top bar toggle *App Mode: Development -> Live*. Posts made by an app that is
+   still in Development mode can be visible only to people with a role on the app, so a Reel may look "posted" yet
+   be invisible to everyone else. You do not need App Review when you only post to a Page you admin.
+7. **Test it without touching YouTube quota:** *Actions -> guess-rank-shorts -> Run workflow*, set
+   **platforms = facebook** (leave dry_run off). The Reel should appear on your Page in a minute or two.
+
+The token stays valid until the user who created it changes their password, leaves the Page admin role or removes the
+app. If uploads suddenly fail with "token invalid/expired", repeat steps 3-5.
+
+### Troubleshooting (the log prints Facebook's error code plus a hint)
+
+| Log says | Meaning / fix |
+|----------|---------------|
+| `code 190` | token invalid/expired -> repeat steps 3-5 |
+| `code 200` / `10` / `283` | missing permission, or the token's user is not a Page admin -> redo step 3 with all 4 permissions |
+| `code 100` | wrong `FB_PAGE_ID` (must be the numeric Page ID) or unsupported video (needs 9:16, 3-90 s, H.264/AAC; ours is) |
+| `code 368` | Facebook rate/spam block on the Page -> wait, post less often |
+| `FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set -> skipping Facebook` | secrets missing; YouTube still posts |
+| Reel posted but nobody sees it | app still in Development mode (step 6) |

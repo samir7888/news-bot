@@ -38,24 +38,13 @@ node_modules/
 temp/
 tmp/
 
-# Mapbot and standalone quiz render outputs
-work/*
-!work/.gitkeep
+# Generated render output (never commit videos / working files)
 output/
 
-# Guess and Rank generated files
-"guess and rank/output/"
-"guess and rank/temp/"
-"guess and rank/jobs/"
-"guess and rank/.pytest_cache/"
-"guess and rank/_chk.py"
-"guess and rank/_dbg*.py"
-
-# guess and rank (unquoted: quotes are taken literally by git)
-guess and rank/temp/
+# guess and rank: generated files
 guess and rank/output/
+guess and rank/temp/
+guess and rank/jobs/
+guess and rank/.pytest_cache/
 guess and rank/assets/earth/earth_hd.jpg
 guess and rank/assets/sound_effects/generated/
-
-# mapbot satellite texture cache (downloaded/reprojected at runtime)
-data/cache/

@@ -257,6 +257,48 @@ def make_guess(args, st) -> dict:
             "tags": tags, "qa": qa, "count": n}
 
 
+# --------------------------------------------------------------------------- publishing
+ALL_PLATFORMS = ("youtube", "facebook")
+
+
+def parse_platforms(value: str | None) -> set:
+    v = (value or "").strip().lower()
+    if v in ("", "both", "all"):
+        return set(ALL_PLATFORMS)
+    got = {p.strip() for p in v.replace("+", ",").split(",") if p.strip()}
+    unknown = got - set(ALL_PLATFORMS)
+    if unknown:
+        raise SystemExit(f"unknown platform(s): {sorted(unknown)} (use youtube, facebook or both)")
+    return got
+
+
+def publish_everywhere(res: dict, platforms: set) -> dict:
+    """Upload to each platform independently: one failing (YouTube quota, expired Facebook token)
+    never blocks the other. Raises only when nothing at all was published."""
+    out = {"youtube": None, "facebook": None, "errors": {}}
+    if "youtube" in platforms:
+        try:
+            from src.publish.uploader import upload
+            out["youtube"] = upload(res["video"], res["thumb"], res["title"], res["description"], res["tags"])
+        except Exception as e:
+            out["errors"]["youtube"] = f"{type(e).__name__}: {e}"
+            print(f"::error title=YouTube upload failed::{e}")
+    if "facebook" in platforms:
+        from src.publish import facebook
+        if not facebook.configured():
+            print("[facebook] FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set -> skipping Facebook")
+        else:
+            try:
+                r = facebook.publish_reel(res["video"], res["title"], res["description"], res["tags"], res.get("thumb"))
+                out["facebook"] = r["video_id"]
+            except Exception as e:
+                out["errors"]["facebook"] = f"{type(e).__name__}: {e}"
+                print(f"::error title=Facebook upload failed::{e}")
+    if not (out["youtube"] or out["facebook"]):
+        raise RuntimeError("Nothing was published. " + "; ".join(f"{k}: {v}" for k, v in out["errors"].items()))
+    return out
+
+
 # --------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
@@ -267,6 +309,8 @@ def main():
     ap.add_argument("--count", type=int, default=25)
     ap.add_argument("--sample", action="store_true", help="offline built-in military ranking (no LLM)")
     ap.add_argument("--preview", type=float, default=0, help="render only the first N seconds")
+    ap.add_argument("--platforms", default=os.environ.get("PLATFORMS") or "both",
+                    help="where to post: youtube, facebook or both (default). Use 'facebook' to test Facebook alone")
     ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"})
     args = ap.parse_args()
 
@@ -279,12 +323,11 @@ def main():
     res = {"rank": make_rank, "famous": make_famous, "guess": make_guess}[kind](args, st)
     print(f"[autopilot] video: {res['video']}\n[autopilot] thumb: {res['thumb']}\n[autopilot] title: {res['title']}")
 
-    vid = None
+    published = {"youtube": None, "facebook": None, "errors": {}}
     if args.dry_run or args.preview:
         print("[autopilot] dry run / preview: not uploading")
     else:
-        from src.publish.uploader import upload
-        vid = upload(res["video"], res["thumb"], res["title"], res["description"], res["tags"])
+        published = publish_everywhere(res, parse_platforms(args.platforms))
 
     if not args.preview and not args.dry_run:
         st["last_kind"] = kind
@@ -297,12 +340,16 @@ def main():
             fs["order"] = [c for c in fs["order"] if c != cid] + [cid]
             content.save_state(fs)
         st["history"].append({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "kind": kind,
-                              "title": res["title"], "video_id": vid, "dry_run": bool(args.dry_run)})
+                              "title": res["title"], "video_id": published["youtube"],
+                              "facebook_id": published["facebook"], "dry_run": bool(args.dry_run)})
         save_state(st)
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
         with open(gh_out, "a") as f:
             f.write(f"video={res['video']}\nthumb={res['thumb']}\nkind={kind}\n")
+    if published["errors"]:   # published somewhere (state saved above) but make the failure visible
+        print("[autopilot] FINISHED WITH ERRORS: " + "; ".join(f"{k}: {v}" for k, v in published["errors"].items()))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

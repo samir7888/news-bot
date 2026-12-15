@@ -1,6 +1,6 @@
 """Country geometry for the ranking renderer.
 
-Uses the repo's Natural Earth 1:50m file (``../data/ne_50m_countries.geojson``)
+Uses the Natural Earth 1:50m file (``data/ne_50m_countries.geojson``)
 because 1:110m is missing many small states (Singapore, Bahrain, Malta ...)
 that regularly show up in rankings. Falls back to the 110m file of the quiz.
 """
@@ -18,8 +18,8 @@ from shapely.geometry import shape, Polygon, MultiPolygon
 from src.geography.flag_manager import FlagManager
 
 CANDIDATE_FILES = [
-    Path("../data/ne_50m_countries.geojson"),
     Path("data/ne_50m_countries.geojson"),
+    Path("../data/ne_50m_countries.geojson"),
     Path("data/countries/ne_110m_admin_0_countries.geojson"),
 ]
 
@@ -63,7 +63,7 @@ class CountryIndex:
     def __init__(self, path: Path | None = None):
         path = path or next((p for p in CANDIDATE_FILES if p.exists()), None)
         if path is None:
-            raise FileNotFoundError("No Natural Earth country file found (looked for ../data/ne_50m_countries.geojson)")
+            raise FileNotFoundError("No Natural Earth country file found (looked for data/ne_50m_countries.geojson)")
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.by_a3: dict[str, CountryGeo] = {}
         self.by_name: dict[str, str] = {}
