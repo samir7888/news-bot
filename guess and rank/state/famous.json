@@ -2,11 +2,11 @@
  "order": [
   "actors",
   "singers",
-  "footballers",
-  "richest"
+  "richest",
+  "footballers"
  ],
  "parts": {
-  "footballers": 1,
+  "footballers": 2,
   "actors": 1,
   "singers": 1,
   "richest": 1
@@ -34,7 +34,26 @@
    "Thierry Henry",
    "Karim Benzema",
    "Cristiano Ronaldo",
-   "Eusebio"
+   "Eusebio",
+   "Khvicha Kvaratskhelia",
+   "Alphonso Davies",
+   "Erling Haaland",
+   "Son Heung-min",
+   "Mohamed Salah",
+   "Robert Lewandowski",
+   "Kevin De Bruyne",
+   "Eden Hazard",
+   "Luka Modric",
+   "Samuel Eto'o",
+   "Johan Cruyff",
+   "Virgil van Dijk",
+   "Gianluigi Buffon",
+   "Andres Iniesta",
+   "Iker Casillas",
+   "Franz Beckenbauer",
+   "Thomas Muller",
+   "Kylian Mbappe",
+   "Zinedine Zidane"
   ],
   "actors": [
    "Lupita Nyong'o",

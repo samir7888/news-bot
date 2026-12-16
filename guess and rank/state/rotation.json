@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -104,6 +104,14 @@
       "title": "Richest Countries in the World \ud83d\udcb0 (GDP Per Capita) #shorts",
       "video_id": "56UQ3101N40",
       "facebook_id": "1641904767143200",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-16T06:39:48+00:00",
+      "kind": "famous",
+      "title": "Famous Footballers From Each Country: Part 2 \u26bd #shorts",
+      "video_id": "N8gSLUqrYGA",
+      "facebook_id": "1915772139415906",
       "dry_run": false
     }
   ]
