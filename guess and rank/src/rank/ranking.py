@@ -37,6 +37,7 @@ RANKING_SCHEMA = {
                     "country": {"type": "string", "description": "Common English country name"},
                     "iso_a3": {"type": "string", "description": "ISO 3166-1 alpha-3 code"},
                     "stat": {"type": "string", "description": "Short value shown on screen, max 22 chars, e.g. '1.43B people'"},
+                    "surprise": {"type": "boolean", "description": "true ONLY if this placement would genuinely shock most viewers (a famous country far lower than expected, or a small/unexpected one very high). At most 2 in the whole list; usually 0-1. Default false."},
                 },
                 "required": ["rank", "country", "iso_a3", "stat"],
             },
@@ -55,6 +56,7 @@ class RankItem(BaseModel):
     country: str
     iso_a3: str = ""
     stat: str = ""
+    surprise: bool = False
 
     @field_validator("stat")
     @classmethod
@@ -111,6 +113,8 @@ Rules:
 - Base it on the most recent reputable data you know (name it in "source"). Be factually careful; for
   subjective topics (beauty, food) follow well-known polls/indices.
 - Only sovereign countries or Taiwan/Kosovo/Palestine. Give a correct ISO alpha-3 code for each.
+- "surprise": almost always false. Set true for at most 2 entries whose placement would truly shock viewers
+  (it triggers a "huh?!" sound effect), never for #1.
 - "stat": a compact on-screen value (e.g. "1.43B people", "$27.7T", "Score 7.74", "PwrIndex 0.0744").
   If there is no meaningful number use a 2-3 word fact. Max 22 characters.
 - heading_noun: ONE word that reads naturally after the tier words ("GODLY MILITARY", "HUGE POPULATION",
@@ -171,7 +175,8 @@ def resolve_items(out: RankingOut, count: int, index: CountryIndex, flags: FlagM
             continue
         seen.add(cg.a3)
         payload = country_payload(cg, flags)
-        payload.update({"llm_rank": it.rank, "name": it.country.strip() or cg.name, "stat": it.stat})
+        payload.update({"llm_rank": it.rank, "name": it.country.strip() or cg.name, "stat": it.stat,
+                        "surprise": bool(it.surprise)})
         items.append(payload)
         if len(items) == count:
             break

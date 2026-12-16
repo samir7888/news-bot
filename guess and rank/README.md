@@ -186,3 +186,32 @@ app. If uploads suddenly fail with "token invalid/expired", repeat steps 3-5.
 | `code 368` | Facebook rate/spam block on the Page -> wait, post less often |
 | `FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set -> skipping Facebook` | secrets missing; YouTube still posts |
 | Reel posted but nobody sees it | app still in Development mode (step 6) |
+
+---
+
+## Audio: music + meme sounds
+
+**Music** lives in `assets/music/`. Each video type prefers its own folder (80%), otherwise any other track:
+
+| Folder | Used for | Currently |
+|--------|----------|-----------|
+| `famous/` | "Famous from each country" | the Chipi-Chipi meme track |
+| `rank/` | "Countries ranked by ..." | the hype/phonk track from the reference video |
+| `shared/` (and loose files) | any video type; guess videos draw from everything | Infraction - Sport Club Tech House |
+
+Drop any `.mp3/.m4a/.wav/.ogg` into a folder and the bot uses it on the next run (no code change).
+A track a little shorter than the video (up to 12%) is slowed slightly to fit instead of looping.
+These are full commercial songs, so Content ID may claim them: if that happens, delete the track and add another.
+
+**Meme sounds are never random - each clip is tied to a meaning** (`MEME_FOR` in `src/rank/audio.py`):
+
+| Moment | Sound |
+|--------|-------|
+| #1 reveal (ranking) and the grand finale (famous) | riser -> bass drop / boom, then **Chin Tapak Dum Dum**, alone |
+| impossible question reveal (guess) | **Moye Moye** sad hook |
+| a placement the AI flagged `surprise` (shocking to most viewers; max 2, usually 0-1; never #1) | **Aayein?!** |
+| everything else | no meme: normal whooshes, pops, a chime on tier changes, a boom on #3 / #2 |
+
+Other clips in `assets/sfx/meme/` (bruh, among us, fahh ...) are kept but unused until there is a reliable signal for when they fit.
+`assets/sfx/synth/` holds generated effects (boom, airhorn, riser, bass drop, chime). Rebuild/normalise the whole library with
+`python tools/build_audio_assets.py <folders with the source clips>`.

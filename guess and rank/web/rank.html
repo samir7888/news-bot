@@ -474,7 +474,7 @@ async function init() {
   const canvas = $("c");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   // supersampling: draw at ssaa x resolution, the browser downsamples into the 1080x1920 frame
-  const ss = Math.max(1, Math.min(2, m.video.ssaa || 1));
+  const ss = Math.max(0.4, Math.min(2, m.video.ssaa || 1));   // < 1 only for quick previews
   renderer.setPixelRatio(ss); renderer.setSize(W, H, true); renderer.setClearColor(0x02040a, 1);
   S.renderer = renderer;
   S.scene = new THREE.Scene();

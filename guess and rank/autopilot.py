@@ -122,7 +122,7 @@ def make_rank(args, st) -> dict:
     render_video(ROOT, "web/rank.html?manifest=/temp/rank_manifest.json", 1080, 1920, fps, dur,
                  silent, qa_dir=TEMP / "qa_rank", thumb_path=thumb)
     sfx = audio.build_sfx_wav(audio.rank_sfx_events(m), dur, TEMP / "rank_sfx.wav", TEMP / "sfx")
-    music = audio.pick_music(ROOT / "assets" / "music", stamp)
+    music = audio.pick_music(ROOT / "assets" / "music", stamp, "rank")
     final = OUT / f"rank_{out.topic_id}_{stamp}.mp4"
     audio.final_mix(silent, music, sfx, final, music_vol=float(os.environ.get("MUSIC_VOL", 0.5)))
     qa = run_qa(final, TEMP / "qa_rank", dur)
@@ -176,7 +176,7 @@ def make_famous(args, st) -> dict:
     render_video(ROOT, "web/famous.html?manifest=/temp/famous_manifest.json", 1080, 1920, m["video"]["fps"], dur,
                  silent, qa_dir=TEMP / "qa_famous", thumb_path=thumb)
     sfx = audio.build_sfx_wav(audio.famous_sfx_events(m), dur, TEMP / "famous_sfx.wav", TEMP / "sfx")
-    music = audio.pick_music(ROOT / "assets" / "music", stamp)
+    music = audio.pick_music(ROOT / "assets" / "music", stamp, "famous")
     final = OUT / f"famous_{cat['id']}_p{part}_{stamp}.mp4"
     audio.final_mix(silent, music, sfx, final, music_vol=float(os.environ.get("MUSIC_VOL", 0.5)))
     qa = run_qa(final, TEMP / "qa_famous", dur)
@@ -233,16 +233,20 @@ def make_guess(args, st) -> dict:
     OUT.mkdir(exist_ok=True)
     render_video(ROOT, "web/index.html?manifest=/temp/render_manifest.json", int(v["width"]), int(v["height"]),
                  fps, dur, silent, qa_dir=TEMP / "qa_guess", thumb_path=thumb)
-    sfx = None
+    sfx = []
     try:
-        sfx = build_sfx_track(compute_sfx_timestamps(m), dur, TEMP / "sfx", TEMP / "guess_sfx.wav")
+        stamps = compute_sfx_timestamps(m)
+        sfx.append(build_sfx_track(stamps, dur, TEMP / "sfx", TEMP / "guess_sfx.wav"))
+        # meme / hype extras only where they fit (impossible-question reveal, last answer)
+        sfx.append(audio.build_sfx_wav(audio.guess_extra_events(m, stamps["reveals"]), dur,
+                                       TEMP / "guess_extra.wav", TEMP / "sfx2"))
     except Exception as e:
         print(f"[guess] sfx skipped: {e}")
-    music = Path(m["config"]["audio"].get("background_music") or "")
-    if not music.exists():
-        music = audio.pick_music(ROOT / "assets" / "music", stamp)
+    cfg_music = str(m["config"]["audio"].get("background_music") or "").strip()
+    music = Path(cfg_music) if cfg_music and Path(cfg_music).is_file() else None
+    music = music or audio.pick_music(ROOT / "assets" / "music", stamp, "guess")
     final = OUT / f"guess_{stamp}.mp4"
-    audio.final_mix(silent, music, sfx, final, music_vol=float(os.environ.get("MUSIC_VOL", 0.45)))
+    audio.final_mix(silent, music, [x for x in sfx if x], final, music_vol=float(os.environ.get("MUSIC_VOL", 0.5)))
     qa = run_qa(final, TEMP / "qa_guess", dur)
 
     qs = m["questions"]

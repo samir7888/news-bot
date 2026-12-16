@@ -18,7 +18,7 @@
     "show_final_score": true
   },
   "audio": {
-    "background_music": "assets/music/Sport Club Tech House by Infraction [No Copyright Music] Ready, Steady, Go.mp3",
+    "background_music": "",
     "music_volume": 0.25,
     "countdown_sfx": true,
     "transition_sfx": true
