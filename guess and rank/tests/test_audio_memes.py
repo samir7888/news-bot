@@ -144,21 +144,37 @@ class MusicTests(unittest.TestCase):
         self.assertNotIn("placeholder.mp3", picks)
         self.assertNotIn("notes.txt", picks)
 
-    def test_kind_without_folder_draws_from_everything(self):
-        picks = {audio.pick_music(self.d, f"s{i}", "guess").name for i in range(200)}
-        self.assertEqual(picks, {"f1.m4a", "r1.m4a", "s1.mp3", "loose.mp3"})
+    def test_tracks_made_for_one_kind_are_never_used_for_another(self):
+        for kind in ("guess", "famous", "rank"):
+            picks = {audio.pick_music(self.d, f"s{i}", kind).name for i in range(300)}
+            self.assertLessEqual(picks, {"s1.mp3", "loose.mp3", "f1.m4a" if kind == "famous" else "r1.m4a" if kind == "rank" else ""})
+        self.assertNotIn("f1.m4a", {audio.pick_music(self.d, f"s{i}", "rank").name for i in range(300)})
+        self.assertNotIn("r1.m4a", {audio.pick_music(self.d, f"s{i}", "guess").name for i in range(300)})
+
+    def test_without_any_universal_track_a_kind_still_gets_music(self):
+        with tempfile.TemporaryDirectory() as e:
+            e = Path(e)
+            (e / "rank").mkdir()
+            (e / "rank" / "only.m4a").write_bytes(b"x")
+            self.assertEqual(audio.pick_music(e, "x", "famous").name, "only.m4a")   # better than silence
 
     def test_deterministic_per_seed_and_empty_folder_is_none(self):
         self.assertEqual(audio.pick_music(self.d, "x", "rank"), audio.pick_music(self.d, "x", "rank"))
         with tempfile.TemporaryDirectory() as e:
             self.assertIsNone(audio.pick_music(Path(e), "x", "rank"))
 
-    def test_real_music_folders_have_energetic_tracks_and_no_slow_ones(self):
+    def test_real_music_folders(self):
         base = ROOT / "assets" / "music"
-        self.assertTrue(audio._tracks(base / "famous") and audio._tracks(base / "rank") and audio._tracks(base / "shared"))
-        names = " ".join(p.name.lower() for p in audio._tracks(base / "shared") + audio._tracks(base))
+        self.assertTrue(audio._tracks(base / "shared"), "famous and guess videos need a shared track")
+        self.assertTrue(audio._tracks(base / "rank"))
+        self.assertFalse((base / "famous").exists(), "the Chipi-Chipi track was cut for the reference video, not ours")
+        everything = audio._tracks(base) + audio._tracks(base / "shared") + audio._tracks(base / "rank")
+        names = " ".join(p.name.lower() for p in everything)
         self.assertNotIn("lofi", names)
         self.assertNotIn("boba", names)
+        self.assertNotIn("chipi", names)
+        for kind in ("famous", "guess", "rank"):                          # every kind always gets a track
+            self.assertIsNotNone(audio.pick_music(base, "x", kind))
 
     def test_fit_filter_slows_a_slightly_short_track_and_loops_the_rest(self):
         self.assertTrue(audio.music_fit_filter(54.0, 56.7).startswith("atempo=0.95"))
@@ -175,7 +191,7 @@ class MixTests(unittest.TestCase):
                             "-pix_fmt", "yuv420p", str(d / "v.mp4")], check=True)
             a = audio.build_sfx_wav([(1.0, "pop", 0.6), (3.0, "boom", 0.8)], 8.0, d / "a.wav", d / "c")
             b = audio.build_sfx_wav([(5.0, MEME_FOR["celebrate"], 1.0)], 8.0, d / "b.wav", d / "c")
-            music = ROOT / "assets" / "music" / "famous" / "chipi-chipi-chapa-chapa.m4a"
+            music = audio.pick_music(ROOT / "assets" / "music", "mix-test", "famous")
             out = audio.final_mix(d / "v.mp4", music, [a, b], d / "o.mp4", music_vol=0.5)
             dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
                                        capture_output=True, text=True).stdout)

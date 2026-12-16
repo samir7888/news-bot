@@ -195,11 +195,13 @@ app. If uploads suddenly fail with "token invalid/expired", repeat steps 3-5.
 
 | Folder | Used for | Currently |
 |--------|----------|-----------|
-| `famous/` | "Famous from each country" | the Chipi-Chipi meme track |
-| `rank/` | "Countries ranked by ..." | the hype/phonk track from the reference video |
-| `shared/` (and loose files) | any video type; guess videos draw from everything | Infraction - Sport Club Tech House |
+| `rank/` | **only** "Countries ranked by ..." (preferred, 80%) | the hype/phonk track from the reference video |
+| `famous/`, `guess/` | optional: tracks made for that video type only | (none) |
+| `shared/` (and loose files) | every video type; famous and guess use only these | Infraction - Sport Club Tech House |
 
-Drop any `.mp3/.m4a/.wav/.ogg` into a folder and the bot uses it on the next run (no code change).
+A track in a per-format folder is **never** used for another format (a song cut to fit one particular video
+sounds wrong on a different one). Famous and guess videos therefore play only `shared/` tracks: drop more
+`.mp3/.m4a/.wav/.ogg` files in `shared/` for variety. The bot uses new files on the next run (no code change).
 A track a little shorter than the video (up to 12%) is slowed slightly to fit instead of looping.
 These are full commercial songs, so Content ID may claim them: if that happens, delete the track and add another.
 

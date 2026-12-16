@@ -121,16 +121,19 @@ def _tracks(folder: Path) -> list[Path]:
 
 
 def pick_music(music_dir: Path, seed: str, kind: str | None = None) -> Path | None:
-    """assets/music/<kind>/ holds the tracks made for that video type (famous, rank). A kind-specific
-    track is preferred (80%); otherwise any other energetic track in assets/music (shared/, other kinds).
-    A kind without its own folder (guess) simply draws from everything."""
+    """A track inside assets/music/<kind>/ is made for THAT video type only (e.g. a song cut to fit one
+    video) and is never used for another type. shared/ and loose files in assets/music suit every type.
+    A kind with its own track prefers it (80%); otherwise a shared one. If nothing fits at all (no shared
+    tracks, no own tracks) any track is better than silence."""
     own = _tracks(music_dir / kind) if kind else []
-    everything = _tracks(music_dir) + [t for d in sorted(music_dir.glob("*")) if d.is_dir() for t in _tracks(d)]
-    others = [t for t in everything if t not in own]
+    universal = _tracks(music_dir / "shared") + _tracks(music_dir)
     rnd = random.Random(seed)
-    if own and (not others or rnd.random() < 0.8):
+    if own and (not universal or rnd.random() < 0.8):
         return rnd.choice(own)
-    return rnd.choice(others) if others else None
+    if universal:
+        return rnd.choice(universal)
+    anything = [t for d in sorted(music_dir.glob("*")) if d.is_dir() for t in _tracks(d)]
+    return rnd.choice(anything) if anything else None
 
 
 def _duration(path: Path) -> float:
