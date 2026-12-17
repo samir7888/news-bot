@@ -9,7 +9,8 @@
     "tourism",
     "passport",
     "gdp_pc",
-    "population"
+    "population",
+    "internet"
   ],
   "history": [
     {
@@ -129,6 +130,14 @@
       "title": "Top 28 Most Populated Countries in the World \ud83c\udf0d #shorts",
       "video_id": "N4K1GpxQjao",
       "facebook_id": "1069693789479064",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-17T16:06:13+00:00",
+      "kind": "rank",
+      "title": "Fastest Internet Speeds by Country \u26a1 #shorts",
+      "video_id": "bjOEiSRhlQ0",
+      "facebook_id": "1113378441745130",
       "dry_run": false
     }
   ]
