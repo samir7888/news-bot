@@ -3,13 +3,15 @@
   "actors",
   "singers",
   "richest",
-  "footballers"
+  "footballers",
+  "leaders"
  ],
  "parts": {
   "footballers": 2,
   "actors": 1,
   "singers": 1,
-  "richest": 1
+  "richest": 1,
+  "leaders": 1
  },
  "used": {
   "footballers": [
@@ -127,6 +129,29 @@
    "Elon Musk",
    "Jeff Bezos",
    "Bill Gates"
+  ],
+  "leaders": [
+   "Lee Kuan Yew",
+   "José Mujica",
+   "Kwame Nkrumah",
+   "Jacinda Ardern",
+   "Haile Selassie",
+   "Fidel Castro",
+   "Mustafa Kemal Atatürk",
+   "Cleopatra",
+   "Gamal Abdel Nasser",
+   "Nelson Mandela",
+   "Mahatma Gandhi",
+   "Jawaharlal Nehru",
+   "Otto von Bismarck",
+   "Angela Merkel",
+   "Julius Caesar",
+   "Augustus",
+   "Vladimir Lenin",
+   "Joseph Stalin",
+   "Vladimir Putin",
+   "Napoleon Bonaparte",
+   "Charles de Gaulle"
   ]
  }
 }
