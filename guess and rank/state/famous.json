@@ -4,14 +4,16 @@
   "singers",
   "richest",
   "footballers",
-  "leaders"
+  "leaders",
+  "athletes"
  ],
  "parts": {
   "footballers": 2,
   "actors": 1,
   "singers": 1,
   "richest": 1,
-  "leaders": 1
+  "leaders": 1,
+  "athletes": 1
  },
  "used": {
   "footballers": [
@@ -152,6 +154,29 @@
    "Vladimir Putin",
    "Napoleon Bonaparte",
    "Charles de Gaulle"
+  ],
+  "athletes": [
+   "Erling Haaland",
+   "Eliud Kipchoge",
+   "Manny Pacquiao",
+   "Novak Djokovic",
+   "Nikola Jokic",
+   "Jonah Lomu",
+   "Roger Federer",
+   "Usain Bolt",
+   "Shohei Ohtani",
+   "Naomi Osaka",
+   "Siya Kolisi",
+   "Virat Kohli",
+   "Sachin Tendulkar",
+   "Rafael Nadal",
+   "Fernando Alonso",
+   "Michael Schumacher",
+   "Dirk Nowitzki",
+   "Kylian Mbappe",
+   "Zinedine Zidane",
+   "Lewis Hamilton",
+   "David Beckham"
   ]
  }
 }
