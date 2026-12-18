@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -11,7 +11,8 @@
     "gdp_pc",
     "population",
     "internet",
-    "football"
+    "football",
+    "oil"
   ],
   "history": [
     {
@@ -163,6 +164,14 @@
       "title": "Most Famous Cricketer From Each Country (Part 1) \ud83c\udfcf #shorts",
       "video_id": "Y2zDcwxx8xE",
       "facebook_id": "1198200882547578",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-18T13:24:40+00:00",
+      "kind": "rank",
+      "title": "Countries With The Most Oil In The World \ud83d\udee2\ufe0f #shorts",
+      "video_id": "sWRoNX7E9BI",
+      "facebook_id": "2645539982582319",
       "dry_run": false
     }
   ]
