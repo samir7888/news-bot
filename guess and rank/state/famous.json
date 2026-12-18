@@ -5,7 +5,8 @@
   "richest",
   "footballers",
   "leaders",
-  "athletes"
+  "athletes",
+  "cricketers"
  ],
  "parts": {
   "footballers": 2,
@@ -13,7 +14,8 @@
   "singers": 1,
   "richest": 1,
   "leaders": 1,
-  "athletes": 1
+  "athletes": 1,
+  "cricketers": 1
  },
  "used": {
   "footballers": [
@@ -177,6 +179,34 @@
    "Zinedine Zidane",
    "Lewis Hamilton",
    "David Beckham"
+  ],
+  "cricketers": [
+   "Gerhard Erasmus",
+   "Sandeep Lamichhane",
+   "Ryan ten Doeschate",
+   "Paul Stirling",
+   "Sikandar Raza",
+   "Andy Flower",
+   "Rashid Khan",
+   "Mohammad Nabi",
+   "Shakib Al Hasan",
+   "Tamim Iqbal",
+   "Garfield Sobers",
+   "Malcolm Marshall",
+   "Chris Gayle",
+   "Andre Russell",
+   "Brian Lara",
+   "Sunil Narine",
+   "Muttiah Muralitharan",
+   "Kumar Sangakkara",
+   "Kane Williamson",
+   "Brendon McCullum",
+   "AB de Villiers",
+   "Dale Steyn",
+   "Jacques Kallis",
+   "Babar Azam",
+   "Wasim Akram",
+   "Imran Khan"
   ]
  }
 }

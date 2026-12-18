@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -155,6 +155,14 @@
       "title": "Top Football Nations in the World \u26bd #shorts",
       "video_id": "qovrUtHI60g",
       "facebook_id": "1182963480889091",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-18T05:44:37+00:00",
+      "kind": "famous",
+      "title": "Most Famous Cricketer From Each Country (Part 1) \ud83c\udfcf #shorts",
+      "video_id": "Y2zDcwxx8xE",
+      "facebook_id": "1198200882547578",
       "dry_run": false
     }
   ]
