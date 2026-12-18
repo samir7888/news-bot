@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -10,7 +10,8 @@
     "passport",
     "gdp_pc",
     "population",
-    "internet"
+    "internet",
+    "football"
   ],
   "history": [
     {
@@ -146,6 +147,14 @@
       "title": "Most Famous Athlete From Every Country | Part 1 \ud83c\udfc6 #shorts",
       "video_id": "zr7qh4ymS0E",
       "facebook_id": "1192291450043769",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-18T02:36:05+00:00",
+      "kind": "rank",
+      "title": "Top Football Nations in the World \u26bd #shorts",
+      "video_id": "qovrUtHI60g",
+      "facebook_id": "1182963480889091",
       "dry_run": false
     }
   ]
