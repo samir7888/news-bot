@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -172,6 +172,14 @@
       "title": "Countries With The Most Oil In The World \ud83d\udee2\ufe0f #shorts",
       "video_id": "sWRoNX7E9BI",
       "facebook_id": "2645539982582319",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-19T00:49:37+00:00",
+      "kind": "famous",
+      "title": "The Most Famous YouTuber From Each Country! \ud83c\udf0d (Part 1) #shorts",
+      "video_id": "3ZA6zz_s-k4",
+      "facebook_id": "1861713578480580",
       "dry_run": false
     }
   ]

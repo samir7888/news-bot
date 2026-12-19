@@ -6,7 +6,8 @@
   "footballers",
   "leaders",
   "athletes",
-  "cricketers"
+  "cricketers",
+  "youtubers"
  ],
  "parts": {
   "footballers": 2,
@@ -15,7 +16,8 @@
   "richest": 1,
   "leaders": 1,
   "athletes": 1,
-  "cricketers": 1
+  "cricketers": 1,
+  "youtubers": 1
  },
  "used": {
   "footballers": [
@@ -207,6 +209,28 @@
    "Babar Azam",
    "Wasim Akram",
    "Imran Khan"
+  ],
+  "youtubers": [
+   "Alan Walker",
+   "Viva La Dirt League",
+   "Tzuyang",
+   "Jacksepticeye",
+   "NikkieTutorials",
+   "Germán Garmendia",
+   "Davie504",
+   "El Rubius",
+   "Ibai Llanos",
+   "Luisito Comunica",
+   "Kimberly Loaiza",
+   "Hikakin",
+   "Hajime Syacho",
+   "Squeezie",
+   "Tibo InShape",
+   "Whindersson Nunes",
+   "Felipe Neto",
+   "Pokimane",
+   "Linus Sebastian",
+   "PewDiePie"
   ]
  }
 }
