@@ -8,7 +8,8 @@
   "cricketers",
   "youtubers",
   "scientists",
-  "footballers"
+  "footballers",
+  "movies"
  ],
  "parts": {
   "footballers": 3,
@@ -19,7 +20,8 @@
   "athletes": 1,
   "cricketers": 1,
   "youtubers": 1,
-  "scientists": 1
+  "scientists": 1,
+  "movies": 1
  },
  "used": {
   "footballers": [
@@ -284,6 +286,31 @@
    "Louis Pasteur",
    "René Descartes",
    "Blaise Pascal"
+  ],
+  "movies": [
+   "Lamb",
+   "The Piano",
+   "The Secret in Their Eyes",
+   "Wild Tales",
+   "Another Round",
+   "Parasite",
+   "Oldboy",
+   "Roma",
+   "The Seventh Seal",
+   "Let the Right One In",
+   "Metropolis",
+   "Das Boot",
+   "The Good, the Bad and the ",
+   "RRR",
+   "Pather Panchali",
+   "Seven Samurai",
+   "Spirited Away",
+   "Amélie",
+   "The 400 Blows",
+   "Lawrence of Arabia",
+   "Trainspotting",
+   "Star Wars",
+   "Citizen Kane"
   ]
  }
 }

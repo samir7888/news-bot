@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -205,6 +205,14 @@
       "title": "Which Country Has The Most Billionaires? \ud83d\udcb0 #shorts",
       "video_id": "cR4ZCUyzVQU",
       "facebook_id": "3690055547839061",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-21T11:01:56+00:00",
+      "kind": "famous",
+      "title": "World-Famous Movies From Each Country (Part 1) \ud83c\udfac #shorts",
+      "video_id": "L3AoiWfO0qU",
+      "facebook_id": "1676650637589082",
       "dry_run": false
     }
   ]
