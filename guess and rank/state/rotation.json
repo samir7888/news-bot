@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -12,7 +12,8 @@
     "population",
     "internet",
     "football",
-    "oil"
+    "oil",
+    "billionaires"
   ],
   "history": [
     {
@@ -196,6 +197,14 @@
       "title": "Most Famous Footballers From Every Country \u26bd (Part 3) #shorts",
       "video_id": "vwmazv7dwKg",
       "facebook_id": "1743738760792709",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-21T03:14:45+00:00",
+      "kind": "rank",
+      "title": "Which Country Has The Most Billionaires? \ud83d\udcb0 #shorts",
+      "video_id": "cR4ZCUyzVQU",
+      "facebook_id": "3690055547839061",
       "dry_run": false
     }
   ]
