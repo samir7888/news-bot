@@ -57,6 +57,7 @@ class CountryGeo:
     a2: str
     name: str
     geom: object
+    continent: str = ""
 
 
 class CountryIndex:
@@ -78,7 +79,7 @@ class CountryIndex:
                 a3 = "XKX"
             name = str(p.get("NAME") or p.get("ADMIN") or a3)
             g = shape(f["geometry"]).buffer(0)
-            self.by_a3[a3] = CountryGeo(a3, a2, name, g)
+            self.by_a3[a3] = CountryGeo(a3, a2, name, g, str(p.get("CONTINENT") or ""))
             for k in ("NAME", "NAME_LONG", "ADMIN", "FORMAL_EN", "NAME_SORT", "GEOUNIT", "BRK_NAME"):
                 if p.get(k):
                     self.by_name.setdefault(_norm(p[k]), a3)

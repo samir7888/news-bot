@@ -167,14 +167,19 @@ class MusicTests(unittest.TestCase):
         base = ROOT / "assets" / "music"
         self.assertTrue(audio._tracks(base / "shared"), "famous and guess videos need a shared track")
         self.assertTrue(audio._tracks(base / "rank"))
-        self.assertFalse((base / "famous").exists(), "the Chipi-Chipi track was cut for the reference video, not ours")
+        self.assertTrue(audio._tracks(base / "famous"), "the famous videos keep their Chipi-Chipi background track")
         everything = audio._tracks(base) + audio._tracks(base / "shared") + audio._tracks(base / "rank")
         names = " ".join(p.name.lower() for p in everything)
         self.assertNotIn("lofi", names)
         self.assertNotIn("boba", names)
-        self.assertNotIn("chipi", names)
+        self.assertNotIn("chipi", names)                                  # ...and it is never offered to other types
         for kind in ("famous", "guess", "rank"):                          # every kind always gets a track
             self.assertIsNotNone(audio.pick_music(base, "x", kind))
+        for kind in ("guess", "rank", None):
+            picks = {audio.pick_music(base, f"s{i}", kind).name for i in range(200)}
+            self.assertFalse(any("chipi" in n.lower() for n in picks), kind)
+        famous = [audio.pick_music(base, f"s{i}", "famous").name for i in range(300)]
+        self.assertTrue(0.7 < sum("chipi" in n.lower() for n in famous) / len(famous) < 0.9)
 
     def test_fit_filter_slows_a_slightly_short_track_and_loops_the_rest(self):
         self.assertTrue(audio.music_fit_filter(54.0, 56.7).startswith("atempo=0.95"))

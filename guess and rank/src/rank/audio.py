@@ -120,7 +120,7 @@ def _tracks(folder: Path) -> list[Path]:
                   and "placeholder" not in p.name.lower())
 
 
-def pick_music(music_dir: Path, seed: str, kind: str | None = None) -> Path | None:
+def pick_music(music_dir: Path, seed: str, kind: str | None = None, own_only: bool = False) -> Path | None:
     """A track inside assets/music/<kind>/ is made for THAT video type only (e.g. a song cut to fit one
     video) and is never used for another type. shared/ and loose files in assets/music suit every type.
     A kind with its own track prefers it (80%); otherwise a shared one. If nothing fits at all (no shared
@@ -128,6 +128,8 @@ def pick_music(music_dir: Path, seed: str, kind: str | None = None) -> Path | No
     own = _tracks(music_dir / kind) if kind else []
     universal = _tracks(music_dir / "shared") + _tracks(music_dir)
     rnd = random.Random(seed)
+    if own and own_only:                      # e.g. the long quiz: only its own smooth tracks
+        return rnd.choice(own)
     if own and (not universal or rnd.random() < 0.8):
         return rnd.choice(own)
     if universal:
@@ -153,7 +155,7 @@ def music_fit_filter(music_s: float, video_s: float) -> str:
 
 
 def final_mix(video_in: Path, music: Path | None, sfx_wav, out: Path,
-              music_vol: float = 0.5, music_offset: float = 0.0) -> Path:
+              music_vol: float = 0.5, music_offset: float = 0.0, duck: bool = True) -> Path:
     """Music (fitted/looped, faded) + SFX (one wav or a list) with ducking, loudness-normalised to -14 LUFS.
     A track a little shorter than the video (up to 12%) is slowed slightly to fit instead of looping, so
     the song never restarts mid-video."""
@@ -182,7 +184,10 @@ def final_mix(video_in: Path, music: Path | None, sfx_wav, out: Path,
                      else f"{joined}anull,asplit=2[s0][sc]")
         slabel = "s0"
     if mlabel and slabel:
-        parts.append(f"[{mlabel}][sc]sidechaincompress=threshold=0.05:ratio=3:attack=8:release=250[md]")
+        if duck:
+            parts.append(f"[{mlabel}][sc]sidechaincompress=threshold=0.05:ratio=3:attack=8:release=250[md]")
+        else:                                  # long quiz: a tick every second would make the music pump
+            parts.append(f"[{mlabel}]anull[md];[sc]anullsink")
         parts.append(f"[md][{slabel}]amix=inputs=2:normalize=0[mx]")
     elif mlabel:
         parts.append(f"[{mlabel}]anull[mx]")
@@ -227,4 +232,51 @@ def guess_extra_events(manifest: dict, reveals: list[float]) -> list[tuple[float
             ev.append((reveals[i] + 0.45, MEME_FOR["fail"], 1.0))
         if i == len(qs) - 1:
             ev.append((reveals[i], "boom", 0.6))
+    return ev
+
+
+def long_sfx_events(m: dict) -> list[tuple[float, str, float]]:
+    """Long quiz. Every sound has a job:
+    hook: rising tension + a whoosh per mystery shape | title/GO: boom | steps: soft whoosh | timer: tick on 3-2-1,
+    chime on the answer | level cards: boom (IMPOSSIBLE: bass drop + the sad "most people fail" hook)
+    finish: boom + the celebration jingle | score rows: pops | subscribe press: click + chime."""
+    ev = []
+    segs = {}
+    for sg in m["segments"]:
+        segs.setdefault(sg["type"], []).append(sg)
+    T = m["timing"]
+    hook, title, howto, ready, outro = (segs[k][0] for k in ("hook", "title", "howto", "ready", "outro"))
+    per = (hook["t1"] - hook["t0"]) / max(1, len(m["teasers"]))
+    ev.append((hook["t0"], "riser", 0.7))
+    for j in range(len(m["teasers"])):
+        ev.append((hook["t0"] + j * per, "whoosh", 0.5))
+        ev.append((hook["t0"] + j * per + 0.28, "pop", 0.5))
+    ev.append((title["t0"], "boom", 0.9))
+    step = (howto["t1"] - howto["t0"]) / 4.2
+    for k in range(4):
+        ev.append((howto["t0"] + k * step, "whoosh", 0.35))
+    for i in range(3):                                           # the demo timer in step 2
+        ev.append((howto["t0"] + step + 0.3 + i * 0.9, "tick", 0.7))
+    ev.append((howto["t0"] + 2 * step + step * 0.5 + 0.05, "pop", 0.6))      # "KENYA!" in the speech bubble
+    for i in range(3):
+        ev.append((ready["t0"] + i, "tick", 0.9))
+    ev.append((ready["t0"] + 3.0, "boom", 0.85))
+    for md in segs.get("mode", []):
+        ev.append((md["t0"] + 0.05, "boom", 0.8))
+        if md.get("mode") == "impossible":
+            ev.append((md["t0"] - 0.55, "bassdrop", 0.8))
+            ev.append((md["t0"] + 1.0, MEME_FOR["fail"], 1.0))          # "most people fail here"
+    for q in m["questions"]:
+        ev.append((q["fly_start"] + 0.05, "whoosh", 0.5 if q["first_in_mode"] else 0.35))
+        ev.append((q["arrive"] - 0.3, "pop", 0.55))
+        for i in range(3):
+            ev.append((q["arrive"] + i * 1.0, "tick", 0.7 if i < 2 else 0.9))
+        ev.append((q["reveal"], "ding", 0.65))
+    o = outro["t0"]
+    ev.append((o, "boom", 0.9))
+    ev.append((o + 0.2, MEME_FOR["celebrate"], 1.0))                      # you finished
+    for i in range(4):
+        ev.append((o + 4.4 + 0.4 + i * 0.45, "pop", 0.55))
+    ev.append((o + 11.0 + 2.0, "pop", 0.8))
+    ev.append((o + 11.0 + 2.05, "ding", 0.6))
     return ev

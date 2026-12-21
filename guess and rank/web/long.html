@@ -1,0 +1,779 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Guess the Country - long quiz</title>
+<style>
+  @font-face { font-family: "MontX"; src: url("fonts/montserrat-latin-900-normal.woff2") format("woff2"); font-weight: 900; }
+  @font-face { font-family: "MontX"; src: url("fonts/montserrat-latin-800-normal.woff2") format("woff2"); font-weight: 800; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
+  body { font-family: "MontX", "Arial Black", Arial, sans-serif; color: #fff; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  canvas { display: block; position: absolute; inset: 0; }
+  .ov { position: absolute; inset: 0; pointer-events: none; }
+  #vignette { background: radial-gradient(ellipse 80% 75% at 50% 50%, rgba(0,0,0,0) 58%, rgba(0,0,0,.45) 100%); }
+  #dim { background: #020716; opacity: 0; }
+  #flash { background: #fff; opacity: 0; }
+  .g { position: absolute; inset: 0; display: none; }
+  .t { position: absolute; white-space: nowrap; font-weight: 900; text-shadow: 0 6px 22px rgba(0,0,0,.65), 0 0 3px rgba(0,0,0,.9); }
+  .ctr { left: 0; right: 0; text-align: center; }
+  .gold { background: linear-gradient(180deg, #fff6b0 0%, #ffd23a 45%, #f0a000 100%); -webkit-background-clip: text; background-clip: text;
+          -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 6px 14px rgba(0,0,0,.7)); }
+  /* question HUD */
+  #progress { position: absolute; left: 80px; right: 80px; top: 22px; height: 10px; }
+  #progress .s { position: absolute; top: 0; height: 10px; border-radius: 5px; background: rgba(255,255,255,.2); }
+  #chip { position: absolute; left: 80px; top: 52px; display: flex; align-items: center; gap: 18px; }
+  #chip .m { font-weight: 900; font-size: 46px; color: #06101e; padding: 8px 28px 10px; border-radius: 14px; letter-spacing: 2px; }
+  #chip .n { font-weight: 800; font-size: 46px; text-shadow: 0 4px 14px rgba(0,0,0,.8); }
+  #prompt { position: absolute; left: 0; right: 0; top: 62px; text-align: center; font-weight: 900; font-size: 58px; letter-spacing: 3px;
+            text-shadow: 0 5px 18px rgba(0,0,0,.8); }
+  #timer { position: absolute; left: 1560px; top: 400px; width: 260px; height: 260px; }
+  #timer svg { position: absolute; inset: 0; }
+  #tnum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 150px;
+          text-shadow: 0 6px 18px rgba(0,0,0,.7); }
+  #flagcard { position: absolute; left: 100px; top: 250px; width: 440px; padding: 14px; border-radius: 22px; background: #fff;
+              box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+  #flagcard img { display: block; width: 440px; height: 330px; object-fit: contain; background: #e9edf3; border-radius: 10px; }
+  #flagcard .lab { position: absolute; left: 0; right: 0; top: -54px; text-align: center; font-weight: 900; font-size: 38px; letter-spacing: 4px;
+                   text-shadow: 0 4px 14px rgba(0,0,0,.8); }
+  #reveal { position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: linear-gradient(to top, rgba(2,7,22,.92), rgba(2,7,22,0)); }
+  #reveal .fc { position: absolute; left: 110px; bottom: 56px; width: 330px; height: 220px; padding: 10px; background: #fff; border-radius: 18px;
+                box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+  #reveal .fc img { width: 330px; height: 220px; object-fit: contain; background: #e9edf3; border-radius: 8px; display: block; }
+  #rname { position: absolute; left: 500px; bottom: 120px; font-weight: 900; font-size: 128px; line-height: 1; white-space: nowrap;
+           text-shadow: 0 8px 26px rgba(0,0,0,.75); }
+  #rcont { position: absolute; left: 506px; bottom: 62px; font-weight: 800; font-size: 46px; letter-spacing: 3px; }
+  /* cards */
+  .back { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(4,12,34,.5), rgba(2,6,18,.86)); }
+  .step { position: absolute; left: 110px; display: flex; align-items: center; gap: 28px; }
+  .step .no { width: 84px; height: 84px; border-radius: 50%; background: #ffd23a; color: #06101e; font-weight: 900; font-size: 52px;
+              display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,.5); flex: none; }
+  .step .tx { font-weight: 900; font-size: 56px; line-height: 1.1; text-shadow: 0 5px 18px rgba(0,0,0,.7); width: 800px; white-space: normal; }
+  #hwglobe { position: absolute; left: 1220px; top: 290px; width: 440px; height: 440px; border-radius: 50%;
+             background: radial-gradient(circle at 35% 30%, #4aa3ff, #1b4f9c 55%, #0a2250); box-shadow: 0 0 80px rgba(80,160,255,.5), inset -30px -30px 80px rgba(0,0,0,.45); }
+  #hwblob { position: absolute; left: 1330px; top: 400px; width: 230px; height: 210px; background: #fff4d6;
+            clip-path: polygon(10% 40%, 30% 8%, 62% 2%, 90% 25%, 98% 60%, 72% 96%, 38% 88%, 12% 72%); }
+  #hwq { position: absolute; left: 1400px; top: 340px; width: 80px; text-align: center; font-weight: 900; font-size: 190px; color: #ffd23a; }
+  #hwtimer { position: absolute; left: 1250px; top: 280px; width: 400px; height: 400px; }
+  #hwtimer svg { position: absolute; inset: 0; }
+  #hwnum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 250px; }
+  #bubble { position: absolute; left: 1130px; top: 300px; width: 680px; height: 280px; border-radius: 48px; background: #fff; color: #06101e;
+            display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 120px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #bubble:after { content: ""; position: absolute; left: 90px; bottom: -58px; border: 36px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .lvl { position: absolute; left: 1040px; width: 780px; height: 104px; gap: 24px; white-space: nowrap; border-radius: 22px; display: flex; align-items: center; justify-content: space-between;
+         padding: 0 34px; box-sizing: border-box; color: #06101e; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .lvl b { font-size: 46px; letter-spacing: 2px; } .lvl span { font-size: 30px; }
+  #cd { position: absolute; left: 0; right: 0; top: 330px; text-align: center; font-weight: 900; font-size: 380px; text-shadow: 0 10px 40px rgba(0,0,0,.7); }
+  .scorerow { position: absolute; left: 560px; width: 800px; height: 96px; border-radius: 20px; display: flex; align-items: center; justify-content: space-between;
+              padding: 0 40px; box-sizing: border-box; color: #06101e; font-weight: 900; font-size: 50px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .scorerow i { font-style: normal; color: #fff; background: #06101e; padding: 4px 22px; border-radius: 12px; font-size: 44px; }
+  #sub { position: absolute; left: 700px; top: 520px; width: 520px; height: 130px; border-radius: 26px; background: #ff1f1f; color: #fff; font-weight: 900; font-size: 58px;
+         display: flex; align-items: center; justify-content: center; letter-spacing: 3px; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+  .dash { position: absolute; border: 4px solid rgba(255,255,255,.35); border-radius: 28px; display: flex; align-items: center; justify-content: center; font-weight: 900;
+          font-size: 40px; letter-spacing: 4px; color: rgba(255,255,255,.7); background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.03));
+          box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+  .conf { position: absolute; left: 0; top: 0; width: 22px; height: 12px; display: none; }
+  /* thumbnail */
+  #thumb { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1920" height="1080"></canvas>
+  <div id="vignette" class="ov"></div>
+  <div id="dim" class="ov"></div>
+
+  <div id="g_q" class="g">
+    <div id="progress"></div>
+    <div id="chip"><div class="m" id="mchip"></div><div class="n" id="qnum"></div></div>
+    <div id="prompt">GUESS THE COUNTRY!</div>
+    <div id="flagcard"><div class="lab">THE FLAG</div><img id="flagimg"></div>
+    <div id="timer"><svg viewBox="0 0 260 260"><circle cx="130" cy="130" r="112" fill="rgba(5,12,30,.78)"/>
+      <circle cx="130" cy="130" r="102" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="18"/>
+      <circle id="ringfg" cx="130" cy="130" r="102" fill="none" stroke="#2ee67a" stroke-width="18" stroke-linecap="round" transform="rotate(-90 130 130)"/></svg>
+      <div id="tnum">3</div></div>
+    <div id="reveal"><div class="fc"><img id="rflag"></div><div id="rname"></div><div id="rcont"></div></div>
+  </div>
+
+  <div id="g_hook" class="g">
+    <div class="t ctr" id="hk1" style="top:80px;font-size:84px">CAN YOU NAME ALL</div>
+    <div class="t ctr gold" id="hk2" style="top:175px;font-size:196px;line-height:1">50 COUNTRIES?</div>
+    <div class="t ctr" id="hk3" style="top:900px;font-size:66px;color:#5ff3ff;letter-spacing:6px">YOU GET JUST 3 SECONDS EACH</div>
+  </div>
+
+  <div id="g_title" class="g"><div class="back"></div>
+    <div class="t ctr" id="tt1" style="top:190px;font-size:130px;letter-spacing:6px">GUESS THE</div>
+    <div class="t ctr gold" id="tt2" style="top:320px;font-size:290px;line-height:1">COUNTRY</div>
+    <div class="t ctr" id="tt3" style="top:700px;font-size:58px;letter-spacing:5px;color:#cfe6ff">50 COUNTRIES &nbsp;|&nbsp; 4 LEVELS &nbsp;|&nbsp; EASY TO IMPOSSIBLE</div>
+  </div>
+
+  <div id="g_howto" class="g"><div class="back"></div>
+    <div class="t" id="hwtitle" style="left:110px;top:90px;font-size:96px;letter-spacing:4px">HOW IT WORKS</div>
+    <div class="step" id="st1" style="top:270px"><div class="no">1</div><div class="tx">A COUNTRY APPEARS ON THE GLOBE</div></div>
+    <div class="step" id="st2" style="top:450px"><div class="no">2</div><div class="tx">YOU GET <span style="color:#ffd23a">3 SECONDS</span> TO GUESS</div></div>
+    <div class="step" id="st3" style="top:630px"><div class="no">3</div><div class="tx">SAY IT OUT LOUD, THEN CHECK!</div></div>
+    <div class="step" id="st4" style="top:810px"><div class="no">4</div><div class="tx">EASY SHOWS THE FLAG. <span style="color:#ff8a2a">FROM MEDIUM: SHAPE ONLY!</span></div></div>
+    <div id="hwglobe"></div><div id="hwblob"></div><div id="hwq">?</div>
+    <div id="hwtimer"><svg viewBox="0 0 260 260"><circle cx="130" cy="130" r="112" fill="rgba(5,12,30,.78)"/>
+      <circle cx="130" cy="130" r="102" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="18"/>
+      <circle id="hwring" cx="130" cy="130" r="102" fill="none" stroke="#2ee67a" stroke-width="18" stroke-linecap="round" transform="rotate(-90 130 130)"/></svg>
+      <div id="hwnum">3</div></div>
+    <div id="bubble">???</div>
+    <div class="lvl" id="lv1" style="top:250px;background:#2ee67a"><b>EASY</b><span>15 - WITH FLAG</span></div>
+    <div class="lvl" id="lv2" style="top:380px;background:#ffd23a"><b>MEDIUM</b><span>15 - SHAPE ONLY</span></div>
+    <div class="lvl" id="lv3" style="top:510px;background:#ff8a2a"><b>HARD</b><span>12 - TRICKY</span></div>
+    <div class="lvl" id="lv4" style="top:640px;background:#ff3b3b"><b>IMPOSSIBLE</b><span>8 - EXPERTS</span></div>
+  </div>
+
+  <div id="g_ready" class="g"><div class="back"></div>
+    <div class="t ctr" style="top:150px;font-size:96px;letter-spacing:8px">GET READY</div>
+    <div id="cd">3</div>
+  </div>
+
+  <div id="g_mode" class="g"><div class="back"></div>
+    <div class="t ctr" id="mprev" style="top:120px;font-size:50px;color:#ffd23a;letter-spacing:3px"></div>
+    <div class="t ctr" id="mlvl" style="top:250px;font-size:70px;letter-spacing:10px;color:#cfe6ff"></div>
+    <div class="t ctr" id="mname" style="top:330px;font-size:270px;line-height:1"></div>
+    <div class="t ctr" id="mrule" style="top:650px;font-size:70px"></div>
+    <div class="t ctr" id="mtag" style="top:760px;font-size:44px;color:#cfe6ff;letter-spacing:2px"></div>
+    <div class="t ctr" id="mcount" style="top:880px;font-size:54px;letter-spacing:5px"></div>
+  </div>
+
+  <div id="g_outro" class="g"><div class="back"></div>
+    <div id="o1"><div class="t ctr gold" style="top:300px;font-size:210px;line-height:1">YOU FINISHED!</div>
+      <div class="t ctr" style="top:580px;font-size:80px;letter-spacing:4px">ALL 50 COUNTRIES DONE</div></div>
+    <div id="o2"><div class="t ctr" style="top:70px;font-size:96px">HOW MANY DID YOU GET?</div>
+      <div class="scorerow" id="sc1" style="top:230px;background:#2ee67a"><b>EASY</b><i>__ / 15</i></div>
+      <div class="scorerow" id="sc2" style="top:350px;background:#ffd23a"><b>MEDIUM</b><i>__ / 15</i></div>
+      <div class="scorerow" id="sc3" style="top:470px;background:#ff8a2a"><b>HARD</b><i>__ / 12</i></div>
+      <div class="scorerow" id="sc4" style="top:590px;background:#ff3b3b"><b>IMPOSSIBLE</b><i>__ / 8</i></div>
+      <div class="t ctr" id="sccm" style="top:770px;font-size:84px;color:#5ff3ff">COMMENT YOUR SCORE BELOW!</div></div>
+    <div id="o3"><div class="t ctr" style="top:230px;font-size:104px">A NEW QUIZ EVERY 3 DAYS</div>
+      <div class="t ctr" style="top:380px;font-size:56px;color:#cfe6ff;letter-spacing:3px">NEW COUNTRIES EVERY TIME</div>
+      <div id="sub">SUBSCRIBE</div></div>
+    <div id="o4"><div class="t ctr" style="top:60px;font-size:90px">THANKS FOR PLAYING!</div>
+      <div class="dash" style="left:150px;top:230px;width:900px;height:560px">WATCH NEXT</div>
+      <div class="dash" style="left:1250px;top:300px;width:420px;height:420px;border-radius:50%">SUBSCRIBE</div>
+      <div class="t ctr" style="top:880px;font-size:50px;color:#cfe6ff;letter-spacing:2px">SEE YOU IN 3 DAYS WITH 50 NEW COUNTRIES</div></div>
+  </div>
+
+  <div id="g_thumb" class="g">
+    <div class="t" style="left:70px;top:60px;font-size:128px;letter-spacing:4px">GUESS THE</div>
+    <div class="t gold" style="left:60px;top:170px;font-size:262px;line-height:1">COUNTRY</div>
+    <div class="t" style="left:70px;top:470px;font-size:86px;background:#e11d2e;padding:0 34px 8px;border-radius:18px;text-shadow:none">50 COUNTRIES</div>
+    <div id="thchips" style="position:absolute;left:70px;top:640px;display:flex;gap:16px"></div>
+    <div class="t" style="left:70px;top:800px;font-size:92px">CAN YOU GET <span style="color:#ffd23a">50/50?</span></div>
+    <div class="t ctr" id="thq" style="left:auto;right:60px;width:300px;top:520px;font-size:420px;line-height:1;color:#ffd23a;opacity:.97;transform:rotate(12deg)">?</div>
+  </div>
+  <div id="confetti" class="ov"></div>
+  <div id="flash" class="ov"></div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script>
+"use strict";
+const R = 2.0;
+const S = { m: null, renderer: null, scene: null, camera: null, items: [], light: null };
+const $ = (id) => document.getElementById(id);
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const easeIO = (t) => { t = clamp01(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeBack = (t) => { t = clamp01(t); const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+function dirLL(lat, lon) {  // unit vector, same convention as the guess renderer
+  const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(-Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th));
+}
+function llFromDir(v) {
+  const n = v.clone().normalize();
+  const lat = 90 - Math.acos(Math.max(-1, Math.min(1, n.y))) * 180 / Math.PI;
+  let lon = Math.atan2(n.z, -n.x) * 180 / Math.PI - 180;
+  if (lon < -180) lon += 360;
+  return [lat, lon];
+}
+function slerpDir(a, b, t) {
+  const dot = Math.max(-1, Math.min(1, a.dot(b)));
+  const om = Math.acos(dot);
+  if (om < 1e-5) return a.clone();
+  const s = Math.sin(om);
+  return a.clone().multiplyScalar(Math.sin((1 - t) * om) / s).add(b.clone().multiplyScalar(Math.sin(t * om) / s));
+}
+
+// ---------------------------------------------------------------- textures
+const texCache = {};
+function loadTexture(url) {
+  return new Promise((res) => {
+    if (!url) return res(null);
+    new THREE.TextureLoader().load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, () => res(null));
+  });
+}
+async function loadFlag(url) {
+  if (!url) return null;
+  if (texCache[url]) return texCache[url];
+  let aspect = 4 / 3;
+  if (url.toLowerCase().endsWith(".svg")) {
+    try {
+      const txt = await (await fetch(url)).text();
+      const m = txt.match(/viewBox="\s*([-\d.]+)[ ,]+([-\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
+      if (m) aspect = parseFloat(m[3]) / parseFloat(m[4]);
+    } catch (e) {}
+  }
+  const img = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+  if (!img) return null;
+  if (!url.toLowerCase().endsWith(".svg") && img.naturalWidth) aspect = img.naturalWidth / img.naturalHeight;
+  const W = 1600, H = Math.round(W / aspect);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(img, 0, 0, W, H);
+  // soft fabric-ish shading so flags don't look flat-printed
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "rgba(255,255,255,0.10)"); g.addColorStop(.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,0.16)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = S.renderer.capabilities.getMaxAnisotropy();
+  tex.userData = { aspect };
+  texCache[url] = tex;
+  return tex;
+}
+
+// ---------------------------------------------------------------- country meshes
+function subdivide(tri, maxDeg, out, depth) {
+  const [a, b, c] = tri;
+  const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  if (depth > 6 || Math.max(d(a, b), d(b, c), d(c, a)) <= maxDeg) { out.push(tri); return; }
+  const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const ab = m(a, b), bc = m(b, c), ca = m(c, a);
+  subdivide([a, ab, ca], maxDeg, out, depth + 1); subdivide([ab, b, bc], maxDeg, out, depth + 1);
+  subdivide([ca, bc, c], maxDeg, out, depth + 1); subdivide([ab, bc, ca], maxDeg, out, depth + 1);
+}
+function bboxOf(polys, lat0) {
+  const k = Math.cos(lat0 * Math.PI / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of polys) for (const [lon, lat] of p.outer) {
+    const x = lon * k; if (x < x0) x0 = x; if (x > x1) x1 = x; if (lat < y0) y0 = lat; if (lat > y1) y1 = lat;
+  }
+  return { x0, x1, y0, y1, k };
+}
+// Map lon/lat -> flag UV. Compromise between "stretch" and "cover" (geometric
+// mean of both aspects): the flag stays recognisable on long/thin countries.
+function uvMapper(bb, flagAspect) {
+  const w = Math.max(1e-6, bb.x1 - bb.x0), h = Math.max(1e-6, bb.y1 - bb.y0);
+  const boxA = w / h, A = Math.sqrt(boxA * flagAspect);
+  let fw, fh;
+  if (boxA > A) { fw = w; fh = w / A; } else { fh = h; fw = h * A; }
+  const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+  return (lon, lat) => [0.5 + (lon * bb.k - cx) / fw, 0.5 + (lat - cy) / fh];
+}
+
+const wallVS = `
+  attribute float h; uniform float r0; uniform float r1; varying float vh;
+  void main(){ vh = h; vec3 p = position * mix(r0, r1, h); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
+const wallFS = `
+  uniform vec3 col; uniform float opacity; varying float vh;
+  void main(){ gl_FragColor = vec4(col * (0.55 + 0.6 * vh), opacity); }`;
+
+function buildCountry(item, flagTex) {
+  const group = new THREE.Group();
+  const aspect = flagTex ? flagTex.userData.aspect : 4 / 3;
+  const clusterPolys = item.polygons.filter(p => p.cluster);
+  const lat0 = item.focus_lat;
+  const mainMap = uvMapper(bboxOf(clusterPolys.length ? clusterPolys : item.polygons, lat0), aspect);
+  const pos = [], uv = [], fd = [];
+  const fc = dirLL(item.focus_lat, item.focus_lon);
+  const maxFd = Math.max(0.3, item.radius_deg) * Math.PI / 180;
+  const wallPos = [], wallH = [];
+  const outlines = [];
+  for (const poly of item.polygons) {
+    const map = poly.cluster ? mainMap : uvMapper(bboxOf([poly], lat0), aspect);
+    const contour = poly.outer.map(([x, y]) => new THREE.Vector2(x, y));
+    const holes = (poly.holes || []).map(h => h.map(([x, y]) => new THREE.Vector2(x, y)));
+    if (contour.length < 3) continue;
+    let tris;
+    try { tris = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (e) { continue; }
+    const all = contour.concat(...holes);
+    const span = Math.max(item.radius_deg / 18, 0.25);
+    for (const [i, j, k] of tris) {
+      const out = [];
+      subdivide([[all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y]], Math.min(1.2, span), out, 0);
+      for (const t of out) for (const [lon, lat] of t) {
+        const d = dirLL(lat, lon); pos.push(d.x, d.y, d.z); uv.push(...map(lon, lat));
+        fd.push(Math.min(1.6, Math.acos(Math.max(-1, Math.min(1, d.dot(fc)))) / maxFd));
+      }
+    }
+    for (const ring of [poly.outer, ...(poly.holes || [])]) {
+      const dirs = ring.map(([lon, lat]) => dirLL(lat, lon));
+      outlines.push(dirs.concat([dirs[0]]));
+      for (let a = 0; a < dirs.length; a++) {
+        const p = dirs[a], q = dirs[(a + 1) % dirs.length];
+        wallPos.push(p.x, p.y, p.z, q.x, q.y, q.z, q.x, q.y, q.z, p.x, p.y, p.z, q.x, q.y, q.z, p.x, p.y, p.z);
+        wallH.push(0, 0, 1, 0, 1, 1);
+      }
+    }
+  }
+  const topGeo = new THREE.BufferGeometry();
+  topGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  topGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  topGeo.setAttribute("fd", new THREE.Float32BufferAttribute(fd, 1));
+  const flood = { value: 2.0 };
+  // colour floods outward from the country's centre instead of popping on
+  const withFlood = (mat) => { mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlood = flood;
+    sh.vertexShader = "attribute float fd; varying float vFd;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vFd = fd;");
+    sh.fragmentShader = "uniform float uFlood; varying float vFd;\n" + sh.fragmentShader.replace("#include <dithering_fragment>",
+      "#include <dithering_fragment>\n gl_FragColor.a *= 1.0 - smoothstep(uFlood - 0.12, uFlood, vFd);");
+  }; return mat; };
+  const mk = (color, order, extra = {}) => new THREE.MeshBasicMaterial(Object.assign(
+    { color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide }, extra));
+
+  const shadows = [0.5, 1.0].map((k, i) => {
+    const m = new THREE.Mesh(topGeo, mk(0x000000)); m.renderOrder = 5 + i; m.userData.k = k; group.add(m); return m;
+  });
+  const wallGeo = new THREE.BufferGeometry();
+  wallGeo.setAttribute("position", new THREE.Float32BufferAttribute(wallPos, 3));
+  wallGeo.setAttribute("h", new THREE.Float32BufferAttribute(wallH, 1));
+  const wallMat = new THREE.ShaderMaterial({
+    vertexShader: wallVS, fragmentShader: wallFS, transparent: true, depthTest: false, depthWrite: false,
+    side: THREE.DoubleSide, uniforms: { r0: { value: R }, r1: { value: R }, col: { value: new THREE.Color(0x2a2a2a) }, opacity: { value: 0 } },
+  });
+  const walls = new THREE.Mesh(wallGeo, wallMat); walls.renderOrder = 7; group.add(walls);
+  const white = new THREE.Mesh(topGeo, withFlood(mk(0xfff4d6))); white.renderOrder = 8; group.add(white);
+  const flag = new THREE.Mesh(topGeo, withFlood(mk(0xffffff, 0, flagTex ? { map: flagTex } : {}))); flag.renderOrder = 9; group.add(flag);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+  const lines = new THREE.Group();
+  for (const dirs of outlines) {
+    const g = new THREE.BufferGeometry().setFromPoints(dirs);
+    const l = new THREE.Line(g, lineMat); l.renderOrder = 10; l.userData.n = dirs.length; lines.add(l);
+  }
+  group.add(lines);
+  const ripples = [0, 1].map(() => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 128), new THREE.MeshBasicMaterial({
+      color: item.rank <= 3 ? 0xffd23a : 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    r.position.copy(fc.clone().multiplyScalar(R * 1.002)); r.lookAt(fc.clone().multiplyScalar(R * 2)); r.renderOrder = 11;
+    S.scene.add(r); return r;
+  });
+  group.visible = false;
+  S.scene.add(group);
+  // shadow offset direction: towards screen bottom-right ~= south-east on the globe
+  const c = dirLL(item.focus_lat, item.focus_lon);
+  const off = (deg) => new THREE.Quaternion().setFromUnitVectors(c, dirLL(item.focus_lat - deg, item.focus_lon + deg * 0.6 / Math.max(0.2, Math.cos(item.focus_lat * Math.PI / 180))));
+  return { group, shadows, walls, white, flag, lines, lineMat, off, flood, ripples,
+           lift: Math.min(0.03, Math.max(0.006, item.radius_deg * 0.0017)) };
+}
+
+function setReveal(cm, item, alpha, flagMix, liftT, drawP = 1, floodP = 1) {
+  cm.group.visible = alpha > 0.001 || drawP > 0.001;
+  for (const l of cm.lines.children) l.geometry.setDrawRange(0, Math.max(0, Math.floor(l.userData.n * clamp01(drawP))));
+  cm.flood.value = lerp(-0.15, 1.75, easeOut(floodP));
+  if (!cm.group.visible) return;
+  const top = R * (1 + cm.lift * liftT) + 0.0008;
+  for (const m of [cm.white, cm.flag]) m.scale.setScalar(top);
+  cm.lines.scale.setScalar(top * 1.0004);
+  cm.white.material.opacity = alpha * (1 - flagMix);
+  cm.flag.material.opacity = alpha * flagMix;
+  cm.lineMat.opacity = Math.max(alpha * 0.6, drawP > 0 && drawP < 1.6 ? 0.95 * (1 - smooth((drawP - 1) / 0.6)) + 0.6 * alpha : 0);
+  cm.walls.material.uniforms.r0.value = R * 1.0005;
+  cm.walls.material.uniforms.r1.value = top;
+  cm.walls.material.uniforms.opacity.value = alpha;
+  const shDeg = Math.max(0.05, item.radius_deg * 0.045) * liftT;
+  for (const s of cm.shadows) {
+    s.scale.setScalar(R * 1.0006);
+    s.quaternion.copy(cm.off(shDeg * s.userData.k));
+    s.material.opacity = alpha * 0.32 * liftT;
+  }
+}
+
+// ---------------------------------------------------------------- camera
+function fitDist(item, aspect) {
+  const tanV = Math.tan(S.camera.fov * Math.PI / 360), tanMin = Math.min(tanV, tanV * aspect);
+  const a = Math.min(70, item.radius_deg) * Math.PI / 180;
+  const d = R + R * Math.sin(a) * (S.fitK || 1.0) / tanMin;
+  // cap: the globe always fills the frame; huge countries get cropped like the reference
+  return Math.min(S.fitCap || 5.3, Math.max(R + (S.fitMin || 0.32), d));
+}
+// camera state for an item: hp = hold progress 0..1 (slow push-in + drift)
+function camState(item, hp) {
+  const d0 = item._fit;
+  const visDeg = Math.max(2, item.radius_deg * 1.6);
+  return {
+    dir: dirLL(item.focus_lat, item.focus_lon + visDeg * 0.05 * hp),
+    dist: d0 * (1 - 0.045 * hp) + (d0 - R) * 0.0,
+    tilt: Math.min(16, Math.max(5, visDeg * 0.42)),
+  };
+}
+function applyCam(st) {
+  const [lat, lon] = llFromDir(st.dir);
+  const camLat = Math.max(-80, Math.min(80, lat - st.tilt));
+  S.camera.position.copy(dirLL(camLat, lon).multiplyScalar(st.dist));
+  // look slightly north of the target so the country sits under the heading
+  const h = st.dist - R;
+  const look = dirLL(Math.min(85, lat + h * (S.lookShift === undefined ? 0.9 : S.lookShift)), lon).multiplyScalar(R * 0.995);
+  S.camera.up.set(0, 1, 0);
+  S.camera.lookAt(look);
+  S.light.position.copy(S.camera.position).add(new THREE.Vector3(0, 2, 0));
+}
+function flight(a, b, t) {
+  const e = easeIO(t);
+  const ang = Math.acos(Math.max(-1, Math.min(1, a.dir.dot(b.dir)))) * 180 / Math.PI;
+  const hop = Math.min(2.6, ang / 28) * Math.sin(Math.PI * e);
+  return { dir: slerpDir(a.dir, b.dir, e), dist: lerp(a.dist, b.dist, e) + hop, tilt: lerp(a.tilt, b.tilt, e) };
+}
+
+
+// ---------------------------------------------------------------- quiz specifics
+const MODEFX = {
+  easy:       { spot: 1, zoom: 1.0,  flag: true,  color: "#2ee67a" },
+  medium:     { spot: 1, zoom: 1.0,  flag: false, color: "#ffd23a" },
+  hard:       { spot: 0, zoom: 1.12, flag: false, color: "#ff8a2a" },
+  impossible: { spot: 0, zoom: 1.32, flag: false, color: "#ff3b3b" },
+};
+const RING = 2 * Math.PI * 102;
+const GROUPS = ["q", "hook", "title", "howto", "ready", "mode", "outro", "thumb"];
+let lastName = "", lastQ = -2, lastMode = "", actPrev = new Set();
+
+function orbitState(t) { return { dir: dirLL(16, -40 + t * 4.5), dist: 6.4, tilt: 0 }; }
+function show(id, on) { $(id).style.display = on ? "block" : "none"; }
+function only(name) { for (const g of GROUPS) $("g_" + g).style.display = g === name ? "block" : "none"; }
+const mctx = document.createElement("canvas").getContext("2d");
+function fitText(el, maxW, base) {   // measure with canvas: boxes are full-width, so scrollWidth can't be used
+  let s = base;
+  for (;;) { mctx.font = `900 ${s}px MontX`; if (mctx.measureText(el.textContent).width <= maxW || s <= 30) break; s -= 4; }
+  el.style.fontSize = s + "px";
+}
+const ringColor = (rem) => rem > 2 ? "#2ee67a" : rem > 1 ? "#ffd23a" : "#ff3b3b";
+function pop(el, p, from = 1.35) { el.style.transform = `scale(${lerp(from, 1, easeBack(p))})`; el.style.opacity = String(clamp01(p * 4)); }
+
+function buildHud() {
+  const m = S.m, n = m.questions.length;
+  const host = $("progress"), W = 1920 - 160, gap = 6, w = (W - gap * (n - 1)) / n;
+  S.seg = m.questions.map((q, i) => {
+    const d = document.createElement("div"); d.className = "s"; d.style.left = (i * (w + gap)) + "px"; d.style.width = w + "px";
+    host.appendChild(d); return d;
+  });
+  // confetti (deterministic)
+  let sd = 99; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const cols = ["#ffd23a", "#2ee67a", "#ff3b3b", "#5ff3ff", "#ff8a2a", "#ffffff", "#b06bff"];
+  S.conf = [];
+  for (let i = 0; i < 110; i++) {
+    const d = document.createElement("div"); d.className = "conf"; d.style.background = cols[i % cols.length];
+    $("confetti").appendChild(d);
+    S.conf.push({ d, x: rnd() * 1920, vx: (rnd() - .5) * 260, vy: 160 + rnd() * 340, y0: -80 - rnd() * 900, rot: rnd() * 360, vr: (rnd() - .5) * 720, delay: rnd() * 0.8 });
+  }
+  const chips = $("thchips");
+  for (const [c, l] of [["#2ee67a", "EASY"], ["#ffd23a", "MEDIUM"], ["#ff8a2a", "HARD"], ["#ff3b3b", "IMPOSSIBLE"]]) {
+    const d = document.createElement("div"); d.textContent = l;
+    d.style.cssText = `background:${c};color:#06101e;font-weight:900;font-size:40px;padding:8px 24px 10px;border-radius:12px`;
+    chips.appendChild(d);
+  }
+}
+
+// ---------------------------------------------------------------- frame
+function renderAtTime(t) {
+  const m = S.m, qs = m.questions, TM = m.timing;
+  const act = new Map();
+  let st = null, spotAmt = 0, spotQ = null, clouds = false, dim = 0, flash = 0;
+  let seg = m.segments.find(s => s.type !== "questions" && t >= s.t0 && t < s.t1);
+  if (!seg) seg = t >= m.video.duration ? m.segments[m.segments.length - 1] : { type: "questions" };
+  S.camera.clearViewOffset();
+
+  if (seg.type === "hook") {
+    only("hook");
+    const lt = t - seg.t0, slot = seg.t1 - seg.t0; const per = slot / m.teasers.length;
+    const j = Math.min(m.teasers.length - 1, Math.floor(lt / per)), u = lt - j * per;
+    const c = qs[m.teasers[j]];
+    const prev = j === 0 ? S.spaceStart : camState(qs[m.teasers[j - 1]], 0.4);
+    st = u < 0.3 ? flight(prev, camState(c, 0), u / 0.3) : camState(c, ((u - 0.3) / (per - 0.3)) * 0.5);
+    act.set(m.teasers[j], { alpha: smooth(u / 0.12), flagMix: 0, lift: easeBack(u / 0.35), drawP: u / 0.3, floodP: (u - 0.08) / 0.3, ripple: -1 });
+    if (j > 0) act.set(m.teasers[j - 1], { alpha: 1 - smooth(u / 0.12), flagMix: 0, lift: 1, drawP: 2, floodP: 2, ripple: -1 });
+    spotQ = c; spotAmt = 0.9 * smooth(u / 0.3); flash = (u < 0.18 ? (1 - u / 0.18) * 0.28 : 0);
+    const a1 = smooth((lt - 0.1) / 0.3);
+    $("hk1").style.opacity = a1; $("hk1").style.transform = `translateY(${(1 - a1) * -30}px)`;
+    const p2 = clamp01((lt - 0.25) / 0.5); pop($("hk2"), p2, 1.5);
+    const a3 = smooth((lt - 2.3) / 0.4); $("hk3").style.opacity = a3; $("hk3").style.transform = `translateY(${(1 - a3) * 24}px)`;
+    dim = 0.0;
+  } else if (seg.type === "questions" || seg.type === "x") {
+    /* handled below */
+  }
+
+  if (!st && (seg.type === "title" || seg.type === "howto" || seg.type === "ready" || seg.type === "mode" || seg.type === "outro")) {
+    st = orbitState(t); clouds = true;
+    only(seg.type);
+    const lt = t - seg.t0, dur = seg.t1 - seg.t0;
+    if (seg.type === "title") {
+      dim = 0.35 + 0.25 * smooth(lt / 0.5);
+      if (lt < 0.18) flash = (1 - lt / 0.18) * 0.5;
+      const a = smooth(lt / 0.3); $("tt1").style.opacity = a; $("tt1").style.transform = `translateY(${(1 - a) * -50}px)`;
+      pop($("tt2"), clamp01((lt - 0.15) / 0.55), 1.7);
+      const a3 = smooth((lt - 0.9) / 0.5); $("tt3").style.opacity = a3; $("tt3").style.transform = `translateY(${(1 - a3) * 30}px)`;
+    } else if (seg.type === "howto") {
+      dim = 0.5;
+      const per = dur / 4.2;
+      const k = Math.min(3, Math.floor(lt / per)), u = lt - k * per;
+      $("hwtitle").style.opacity = smooth(lt / 0.3);
+      for (let i = 1; i <= 4; i++) {
+        const el = $("st" + i), p = clamp01((lt - (i - 1) * per) / 0.4);
+        el.style.opacity = String(p > 0 ? (i - 1 === k ? 1 : 0.5) * smooth(p * 1.4) : 0);
+        el.style.transform = `translateX(${(1 - easeOut(p)) * -120}px) scale(${i - 1 === k ? 1.0 : 0.94})`;
+        el.style.transformOrigin = "0 50%";
+      }
+      const vis = (id, on, p = 1) => { const e = $(id); e.style.display = on ? "block" : "none"; if (on) { e.style.opacity = String(p); } };
+      vis("hwglobe", k === 0, smooth(u / 0.4)); vis("hwblob", k === 0, smooth((u - 0.2) / 0.4)); vis("hwq", k === 0, smooth((u - 0.6) / 0.3));
+      if (k === 0) { $("hwblob").style.transform = `scale(${1 + 0.04 * Math.sin(u * 7)})`; $("hwq").style.transform = `translateY(${Math.sin(u * 6) * 8}px)`; }
+      vis("hwtimer", k === 1, smooth(u / 0.3));
+      if (k === 1) {
+        const rem = Math.max(0, 3 - u / (per - 0.2) * 3), r = Math.ceil(rem) || 1;
+        $("hwnum").textContent = String(Math.min(3, Math.max(1, r)));
+        $("hwring").style.strokeDasharray = RING; $("hwring").style.strokeDashoffset = RING * (1 - rem / 3);
+        $("hwring").style.stroke = ringColor(rem);
+      }
+      vis("bubble", k === 2, easeOut(u / 0.3));
+      if (k === 2) { $("bubble").textContent = u < per * 0.5 ? "???" : "KENYA!"; $("bubble").style.transform = `scale(${1 + (u > per * 0.5 && u < per * 0.5 + 0.25 ? 0.1 : 0)})`; }
+      for (let i = 1; i <= 4; i++) {
+        const p = k === 3 ? clamp01((u - (i - 1) * 0.28) / 0.35) : 0;
+        const e = $("lv" + i); e.style.display = k === 3 ? "flex" : "none"; e.style.opacity = p; e.style.transform = `translateX(${(1 - easeOut(p)) * 160}px)`;
+      }
+    } else if (seg.type === "ready") {
+      dim = 0.55;
+      const sec = Math.floor(lt), u = lt - sec;
+      $("cd").textContent = sec < 3 ? String(3 - sec) : "GO!";
+      $("cd").style.fontSize = (sec < 3 ? 380 : 300) + "px";
+      $("cd").style.color = sec === 0 ? "#2ee67a" : sec === 1 ? "#ffd23a" : sec === 2 ? "#ff3b3b" : "#5ff3ff";
+      $("cd").style.transform = `scale(${lerp(1.6, 1, easeBack(u / 0.4))})`; $("cd").style.opacity = String(sec < 3 ? 1 - smooth((u - 0.75) / 0.25) : 1);
+      if (sec === 3 && u < 0.2) flash = (1 - u / 0.2) * 0.6;
+    } else if (seg.type === "mode") {
+      dim = 0.62;
+      const md = m.modes.find(x => x.id === seg.mode), idx = m.modes.indexOf(md), fx = MODEFX[md.id];
+      const prev = idx > 0 ? m.modes[idx - 1] : null;
+      $("mprev").textContent = prev ? prev.label + " COMPLETE! COMMENT YOUR SCORE SO FAR" : "";
+      $("mlvl").textContent = "LEVEL " + (idx + 1) + " OF " + m.modes.length;
+      $("mname").textContent = md.label; $("mname").style.color = fx.color;
+      $("mname").style.textShadow = `0 0 60px ${fx.color}, 0 8px 28px rgba(0,0,0,.8)`;
+      $("mrule").textContent = md.rule.toUpperCase(); $("mtag").textContent = md.tag.toUpperCase();
+      $("mcount").textContent = md.n === 1 ? "1 COUNTRY" : md.n + " COUNTRIES"; $("mcount").style.color = fx.color;
+      fitText($("mname"), 1700, 270);
+      $("mprev").style.opacity = smooth((lt - 0.2) / 0.3);
+      const a = smooth(lt / 0.25); $("mlvl").style.opacity = a;
+      pop($("mname"), clamp01((lt - 0.1) / 0.5), 1.6);
+      for (const [id, d0] of [["mrule", 0.55], ["mtag", 0.8], ["mcount", 1.0]]) { const p = smooth((lt - d0) / 0.35); $(id).style.opacity = p; $(id).style.transform = `translateY(${(1 - p) * 28}px)`; }
+      if (lt < 0.15) flash = (1 - lt / 0.15) * 0.4;
+    } else if (seg.type === "outro") {
+      dim = 0.55 + 0.1 * smooth((lt - 4) / 1);
+      const ph = lt < 4 ? 1 : lt < 11 ? 2 : lt < 17 ? 3 : 4;
+      for (let i = 1; i <= 4; i++) $("o" + i).style.display = ph === i ? "block" : "none";
+      const fade = (a, b) => smooth((lt - a) / 0.35) * (1 - smooth((lt - b + 0.3) / 0.3));
+      if (ph === 1) {
+        $("o1").style.opacity = fade(0, 4); pop($("o1"), clamp01(lt / 0.6), 1.3);
+        if (lt < 0.2) flash = (1 - lt / 0.2) * 0.5;
+      } else if (ph === 2) {
+        const u = lt - 4; $("o2").style.opacity = fade(4, 11);
+        for (let i = 1; i <= 4; i++) { const p = clamp01((u - 0.4 - (i - 1) * 0.45) / 0.35); const e = $("sc" + i); e.style.opacity = p; e.style.transform = `translateX(${(1 - easeOut(p)) * 220}px)`; }
+        const bl = 0.75 + 0.25 * Math.sin(u * 7); $("sccm").style.opacity = String(smooth((u - 2.6) / 0.4) * bl);
+      } else if (ph === 3) {
+        const u = lt - 11; $("o3").style.opacity = fade(11, 17);
+        const pressed = u > 2.1, sc = u > 2.0 && u < 2.2 ? 0.92 : 1;
+        const b = $("sub"); b.textContent = pressed ? "SUBSCRIBED" : "SUBSCRIBE"; b.style.background = pressed ? "#4a4f5c" : "#ff1f1f";
+        b.style.transform = `scale(${sc * (1 + (pressed ? 0 : 0.03 * Math.sin(u * 8)))})`;
+      } else {
+        const u = lt - 17; $("o4").style.opacity = smooth(u / 0.4);
+        dim = 0.7;
+      }
+    }
+  }
+
+  if (!st) {   // questions
+    only("q");
+    clouds = false;
+    let qi = qs.findIndex(q => t >= q.fly_start && t < q.end);
+    if (qi < 0) qi = qs.length - 1;
+    const q = qs[qi], fx = MODEFX[q.difficulty], md = m.modes.find(x => x.id === q.difficulty);
+    if (t < q.arrive) {
+      const prev = q.first_in_mode ? orbitState(q.fly_start) : camState(qs[qi - 1], 1);
+      st = flight(prev, camState(q, 0), (t - q.fly_start) / (q.arrive - q.fly_start));
+    } else {
+      st = camState(q, clamp01((t - q.arrive) / (q.end - q.arrive)));
+    }
+    const r = (t - (q.arrive - 0.35)) / 0.45;
+    const fm = fx.flag ? smooth((t - (q.arrive - 0.1)) / 0.4) : smooth((t - q.reveal) / 0.5);
+    act.set(qi, { alpha: smooth(r), flagMix: fm, lift: easeBack(r), drawP: (t - (q.arrive - 0.45)) / 0.4, floodP: (t - (q.arrive - 0.2)) / 0.45,
+                  ripple: t - q.reveal });
+    if (qi > 0 && !q.first_in_mode && t < q.fly_start + 0.4) {
+      act.set(qi - 1, { alpha: 1 - smooth((t - q.fly_start) / 0.35), flagMix: 1, lift: 1, drawP: 2, floodP: 2, ripple: -1 });
+    }
+    spotQ = q; spotAmt = fx.spot * smooth((t - (q.arrive - 0.35)) / 0.35);
+    // --- HUD
+    if (qi !== lastQ) {
+      S.seg.forEach((d, i) => { d.style.background = i <= qi ? MODEFX[qs[i].difficulty].color : "rgba(255,255,255,.2)"; });
+      lastQ = qi;
+    }
+    if (q.difficulty !== lastMode) { $("mchip").textContent = md.label; $("mchip").style.background = fx.color; lastMode = q.difficulty; }
+    $("qnum").textContent = q.number + " / " + q.total;
+    const guess = t >= q.arrive && t < q.reveal;
+    const phase = t < q.reveal;
+    show("prompt", phase); $("prompt").style.opacity = String(0.8 + 0.2 * Math.sin(t * 9)) ;
+    // timer ring
+    const tr = $("timer");
+    if (guess) {
+      const g = (t - q.arrive) / TM.guess, rem = TM.guess * (1 - g), sec = Math.ceil(rem - 1e-6);
+      tr.style.display = "block";
+      const fs = (rem - Math.floor(rem - 1e-6)), pulse = 1 + 0.1 * Math.max(0, (fs - 0.82) / 0.18) + (t - q.arrive < 0.2 ? 0.25 * (1 - (t - q.arrive) / 0.2) : 0);
+      tr.style.transform = `scale(${pulse})`;
+      $("tnum").textContent = String(Math.max(1, Math.min(3, sec)));
+      const ring = $("ringfg"); ring.style.strokeDasharray = RING; ring.style.strokeDashoffset = RING * g; ring.style.stroke = ringColor(rem);
+      $("tnum").style.color = rem > 2 ? "#fff" : rem > 1 ? "#ffd23a" : "#ff5a5a";
+    } else tr.style.display = "none";
+    // flag card (easy only, while guessing)
+    const fcOn = fx.flag && t >= q.arrive - 0.15 && t < q.reveal;
+    show("flagcard", fcOn);
+    if (fcOn) { const im = $("flagimg"); if (im.dataset.u !== S.flagUrl[qi]) { im.src = S.flagUrl[qi]; im.dataset.u = S.flagUrl[qi]; }
+      const p = clamp01((t - (q.arrive - 0.15)) / 0.35); $("flagcard").style.transform = `translateX(${(1 - easeOut(p)) * -160}px)`; $("flagcard").style.opacity = p; }
+    // reveal panel
+    const rvOn = t >= q.reveal;
+    show("reveal", rvOn);
+    if (rvOn) {
+      const p = clamp01((t - q.reveal) / 0.4), fadeOut = 1 - smooth((t - (q.end - 0.18)) / 0.18);
+      $("reveal").style.opacity = String(smooth(p * 1.5) * fadeOut);
+      $("reveal").style.transform = `translateY(${(1 - easeOut(p)) * 90}px)`;
+      const im = $("rflag"); if (im.dataset.u !== S.flagUrl[qi]) { im.src = S.flagUrl[qi]; im.dataset.u = S.flagUrl[qi]; }
+      const nm = q.name.toUpperCase(); if (nm !== lastName) { $("rname").textContent = nm; $("rname").style.fontSize = "128px"; fitText($("rname"), 1300, 128); lastName = nm; }
+      $("rcont").textContent = (q.continent || "").toUpperCase(); $("rcont").style.color = fx.color;
+    }
+    if (t >= q.reveal && t < q.reveal + 0.16) flash = (1 - (t - q.reveal) / 0.16) * 0.2;
+  }
+
+  // ---- countries: update the active ones, hide the rest
+  for (const [i, a] of act) {
+    const c = qs[i], cm = S.items[i];
+    setReveal(cm, c, a.alpha, a.flagMix, a.lift, a.drawP, a.floodP);
+    cm.ripples.forEach((rp, j) => {
+      const rt = (a.ripple - j * 0.22) / 0.9, on = rt > 0 && rt < 1 && j === 0;
+      rp.visible = on;
+      if (on) { rp.scale.setScalar(R * Math.max(0.25, c.radius_deg) * Math.PI / 180 * lerp(0.55, 1.25, easeOut(rt))); rp.material.opacity = 0.32 * Math.pow(1 - rt, 1.5); }
+    });
+  }
+  for (const i of actPrev) if (!act.has(i)) { setReveal(S.items[i], qs[i], 0, 0, 0, 0, 0); S.items[i].ripples.forEach(r => r.visible = false); }
+  actPrev = new Set(act.keys());
+
+  if (spotQ) { S.spot.dir.value.copy(dirLL(spotQ.focus_lat, spotQ.focus_lon)); S.spot.rad.value = Math.max(1.2, spotQ.radius_deg * 1.25) * Math.PI / 180; }
+  S.spot.amt.value = spotAmt;
+  S.clouds.visible = clouds; S.clouds.material.opacity = 0.55; S.clouds.rotation.y = t * 0.012;
+  $("dim").style.opacity = String(dim); $("flash").style.opacity = String(flash);
+  // confetti only during the finish card
+  const o = m.outro_start, ct = t - o;
+  for (const c of S.conf) {
+    const on = ct > c.delay && ct < 4.2;
+    c.d.style.display = on ? "block" : "none";
+    if (on) { const u = ct - c.delay; c.d.style.transform = `translate(${c.x + c.vx * u}px, ${c.y0 + c.vy * u + 160 * u * u}px) rotate(${c.rot + c.vr * u}deg)`; }
+  }
+  applyCam(st);
+  S.renderer.render(S.scene, S.camera);
+}
+
+// ---------------------------------------------------------------- thumbnail (16:9)
+function renderThumbnail() {
+  const m = S.m, qs = m.questions;
+  only("thumb"); $("dim").style.opacity = "0"; $("flash").style.opacity = "0";
+  for (const c of S.conf) c.d.style.display = "none";
+  qs.forEach((q, i) => { setReveal(S.items[i], q, 0, 0, 0, 0, 0); S.items[i].ripples.forEach(r => r.visible = false); });
+  // a mystery shape that is recognisable but not obvious: mid-sized, from the harder levels (radius closest to 8 deg)
+  const all = qs.map((q, i) => i);
+  let pool = all.filter(i => ["medium", "hard"].includes(qs[i].difficulty) && qs[i].radius_deg >= 3 && qs[i].radius_deg <= 16);
+  if (!pool.length) pool = all.filter(i => qs[i].radius_deg >= 2);
+  if (!pool.length) pool = all;
+  const idx = pool.sort((a, b) => Math.abs(qs[a].radius_deg - 8) - Math.abs(qs[b].radius_deg - 8))[0], q = qs[idx];
+  setReveal(S.items[idx], q, 1, 0, 1, 1, 1);
+  S.clouds.visible = false;
+  S.spot.dir.value.copy(dirLL(q.focus_lat, q.focus_lon)); S.spot.rad.value = Math.max(1.2, q.radius_deg * 1.4) * Math.PI / 180; S.spot.amt.value = 1;
+  const stt = camState(q, 0.3); stt.dist = Math.max(R + 0.55, (q._fit / MODEFX[q.difficulty].zoom) * 0.85);
+  applyCam(stt);
+  const W = m.video.width, H = m.video.height;
+  S.camera.setViewOffset(W, H, -430, 0, W, H);      // push the globe to the right half
+  S.renderer.render(S.scene, S.camera);
+}
+
+// ---------------------------------------------------------------- init
+async function init() {
+  const params = new URLSearchParams(location.search);
+  const m = await fetch(params.get("manifest") || "../temp/long_manifest.json").then(r => r.json());
+  S.m = m;
+  const W = m.video.width, H = m.video.height;
+  $("stage").style.width = W + "px"; $("stage").style.height = H + "px";
+  const canvas = $("c");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  // supersampling: draw at ssaa x resolution, the browser downsamples into the 1080x1920 frame
+  const ss = Math.max(0.4, Math.min(2, m.video.ssaa || 1));   // < 1 only for quick previews
+  renderer.setPixelRatio(ss); renderer.setSize(W, H, true); renderer.setClearColor(0x02040a, 1);
+  S.renderer = renderer;
+  S.scene = new THREE.Scene();
+  S.camera = new THREE.PerspectiveCamera(38, W / H, 0.01, 200);
+
+  // lights: soft ambient + key light that follows the camera
+  S.scene.add(new THREE.AmbientLight(0xffffff, 1.55));
+  S.light = new THREE.DirectionalLight(0xffffff, 1.35); S.scene.add(S.light);
+
+  const earthTex = await loadTexture(m.earth_texture_web);
+  if (earthTex) earthTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const earthMat = new THREE.MeshPhongMaterial({ map: earthTex, color: earthTex ? 0xffffff : 0x1e4d8f, shininess: 6, specular: 0x111111 });
+  S.spot = { dir: { value: new THREE.Vector3(1, 0, 0) }, rad: { value: 0.2 }, amt: { value: 0 } };
+  earthMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSpotDir = S.spot.dir; sh.uniforms.uSpotRad = S.spot.rad; sh.uniforms.uSpotAmt = S.spot.amt;
+    sh.vertexShader = "varying vec3 vObjN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vObjN = normalize(position);");
+    sh.fragmentShader = "uniform vec3 uSpotDir; uniform float uSpotRad; uniform float uSpotAmt; varying vec3 vObjN;\n" +
+      sh.fragmentShader.replace("#include <dithering_fragment>", `#include <dithering_fragment>
+        float ang = acos(clamp(dot(normalize(vObjN), uSpotDir), -1.0, 1.0));
+        float inside = 1.0 - smoothstep(uSpotRad, uSpotRad * 1.8 + 0.02, ang);
+        gl_FragColor.rgb *= mix(1.0, mix(0.6, 1.14, inside), uSpotAmt);`);
+  };
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 192), earthMat);
+  S.scene.add(earth);
+  // procedural cloud layer (deterministic noise) for the establishing shot
+  const cc = document.createElement("canvas"); cc.width = 2048; cc.height = 1024;
+  const cx = cc.getContext("2d");
+  let cs = 11; const cr = () => (cs = (cs * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 260; i++) {
+    const bx = cr() * 2048, by = 140 + cr() * 744, n = 6 + Math.floor(cr() * 10);
+    for (let j = 0; j < n; j++) {
+    const x = bx + (cr() - .5) * 160, y = by + (cr() - .5) * 50, rr = 18 + cr() * 46;
+    const g = cx.createRadialGradient(x, y, 0, x, y, rr);
+    g.addColorStop(0, "rgba(255,255,255,0.16)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    cx.fillStyle = g; cx.beginPath(); cx.ellipse(x, y, rr * 2.2, rr, 0, 0, Math.PI * 2); cx.fill();
+    }
+  }
+  const ctex = new THREE.CanvasTexture(cc); ctex.colorSpace = THREE.SRGBColorSpace;
+  S.clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 128, 128),
+    new THREE.MeshLambertMaterial({ map: ctex, transparent: true, opacity: 0.7, depthWrite: false }));
+  S.scene.add(S.clouds);
+  // atmosphere rim
+  const atm = new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 96, 96), new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "varying vec3 vN; void main(){ float i = pow(0.72 - dot(vN, vec3(0,0,1.0)), 3.0); gl_FragColor = vec4(0.35,0.65,1.0,1.0) * i; }",
+  }));
+  S.scene.add(atm);
+  // star field (deterministic)
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sp = []; for (let i = 0; i < 2500; i++) { const v = new THREE.Vector3(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(90); sp.push(v.x, v.y, v.z); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+  S.scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, sizeAttenuation: true, transparent: true, opacity: 0.8 })));
+
+  S.fitK = 1.55; S.fitCap = 5.2; S.fitMin = 0.5; S.lookShift = 0.25;
+  for (const it of m.questions) it._fit = Math.min(6.4, fitDist(it, W / H) * MODEFX[it.difficulty].zoom);
+  const flags = await Promise.all(m.questions.map(it => loadFlag(it.flag_path_web)));
+  S.items = m.questions.map((it, i) => buildCountry(it, flags[i]));
+  S.flagUrl = m.questions.map(it => it.flag_path_web);
+
+  const t0q = m.questions[m.teasers[0]];
+  S.spaceStart = { dir: dirLL(t0q.focus_lat - 18, t0q.focus_lon - 75), dist: 9.0, tilt: 0 };
+  await document.fonts.ready;
+  buildHud();
+  renderAtTime(0);
+  await new Promise(r => setTimeout(r, 200));
+  window.renderAtTime = renderAtTime;
+  window.renderThumbnail = renderThumbnail;
+  window.__QUIZ_READY__ = true;
+}
+init().catch(err => { console.error(err); window.__QUIZ_ERROR__ = String(err && err.stack || err); });
+</script>
+</body>
+</html>
