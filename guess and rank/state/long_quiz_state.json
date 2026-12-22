@@ -1,0 +1,62 @@
+{
+ "used": {
+  "easy": [
+   "CAN",
+   "RUS",
+   "EGY",
+   "PAK",
+   "IND",
+   "POL",
+   "IRQ",
+   "ESP",
+   "BGD",
+   "CHN",
+   "PHL",
+   "MEX",
+   "TWN",
+   "COL",
+   "FRA"
+  ],
+  "medium": [
+   "AUT",
+   "ROU",
+   "SYR",
+   "KEN",
+   "DNK",
+   "MDG",
+   "HUN",
+   "IRL",
+   "MOZ",
+   "ARE",
+   "CHL",
+   "CHE",
+   "CIV",
+   "PRK",
+   "KHM"
+  ],
+  "hard": [
+   "TJK",
+   "BOL",
+   "LBN",
+   "HRV",
+   "LTU",
+   "SVK",
+   "ALB",
+   "ZWE",
+   "GEO",
+   "HND",
+   "PRY",
+   "SOM"
+  ],
+  "impossible": [
+   "MKD",
+   "NAM",
+   "CAF",
+   "ISL",
+   "TTO",
+   "SWZ",
+   "MNE",
+   "VUT"
+  ]
+ }
+}
