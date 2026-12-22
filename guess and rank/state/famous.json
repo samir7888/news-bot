@@ -10,7 +10,8 @@
   "scientists",
   "footballers",
   "movies",
-  "songs"
+  "songs",
+  "landmarks"
  ],
  "parts": {
   "footballers": 3,
@@ -23,7 +24,8 @@
   "youtubers": 1,
   "scientists": 1,
   "movies": 1,
-  "songs": 1
+  "songs": 1,
+  "landmarks": 1
  },
  "used": {
   "footballers": [
@@ -330,6 +332,26 @@
    "Around the World",
    "Baby",
    "Blinding Lights"
+  ],
+  "landmarks": [
+   "Blue Lagoon",
+   "Petra",
+   "Machu Picchu",
+   "Angkor Wat",
+   "Mount Kilimanjaro",
+   "Giza Pyramids",
+   "The Acropolis",
+   "Taj Mahal",
+   "Christ the Redeemer",
+   "Sydney Opera House",
+   "Uluru",
+   "Chichen Itza",
+   "Big Ben",
+   "Stonehenge",
+   "Great Wall",
+   "Forbidden City",
+   "Colosseum",
+   "Leaning Tower"
   ]
  }
 }

@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -230,6 +230,14 @@
       "title": "The Safest Countries in the World Ranked \ud83d\udee1\ufe0f #shorts",
       "video_id": "JO1GNYTiaww",
       "facebook_id": "1219934503922991",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-22T17:16:07+00:00",
+      "kind": "famous",
+      "title": "Famous Landmarks from Each Country Part 1 \ud83c\udf0d #shorts",
+      "video_id": "sJukwJoFB_I",
+      "facebook_id": "1885707112629456",
       "dry_run": false
     }
   ]
