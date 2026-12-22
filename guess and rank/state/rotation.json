@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -13,7 +13,8 @@
     "internet",
     "football",
     "oil",
-    "billionaires"
+    "billionaires",
+    "safety"
   ],
   "history": [
     {
@@ -221,6 +222,14 @@
       "title": "Famous Songs & Music Videos from Each Country (Part 1) \ud83c\udfb5 #shorts",
       "video_id": "rF1EWRaq_Vs",
       "facebook_id": "1198854462611007",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-22T08:54:58+00:00",
+      "kind": "rank",
+      "title": "The Safest Countries in the World Ranked \ud83d\udee1\ufe0f #shorts",
+      "video_id": "JO1GNYTiaww",
+      "facebook_id": "1219934503922991",
       "dry_run": false
     }
   ]
