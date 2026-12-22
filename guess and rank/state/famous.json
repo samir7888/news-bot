@@ -9,7 +9,8 @@
   "youtubers",
   "scientists",
   "footballers",
-  "movies"
+  "movies",
+  "songs"
  ],
  "parts": {
   "footballers": 3,
@@ -21,7 +22,8 @@
   "cricketers": 1,
   "youtubers": 1,
   "scientists": 1,
-  "movies": 1
+  "movies": 1,
+  "songs": 1
  },
  "used": {
   "footballers": [
@@ -311,6 +313,23 @@
    "Trainspotting",
    "Star Wars",
    "Citizen Kane"
+  ],
+  "songs": [
+   "Hoppipolla",
+   "Last Last",
+   "Despacito",
+   "Gangnam Style",
+   "Hips Don't Lie",
+   "No Woman, No Cry",
+   "Dancing Queen",
+   "Bzrp Music Sessions",
+   "Havana",
+   "Jerusalema",
+   "Somebody That I Used",
+   "Macarena",
+   "Around the World",
+   "Baby",
+   "Blinding Lights"
   ]
  }
 }
