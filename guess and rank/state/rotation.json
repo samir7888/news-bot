@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -247,6 +247,14 @@
       "title": "Countries With the Most Gold Reserves \ud83e\ude99 #shorts",
       "video_id": "ikogHFlZ8tY",
       "facebook_id": "1675828236706590",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-23T14:03:54+00:00",
+      "kind": "famous",
+      "title": "\ud83c\udf0d Famous Foods from Around the World \u2013 Part 1 #shorts",
+      "video_id": "1GJoZD4nm-M",
+      "facebook_id": "30038039865819484",
       "dry_run": false
     }
   ]

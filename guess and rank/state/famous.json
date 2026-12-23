@@ -11,7 +11,8 @@
   "footballers",
   "movies",
   "songs",
-  "landmarks"
+  "landmarks",
+  "foods"
  ],
  "parts": {
   "footballers": 3,
@@ -25,7 +26,8 @@
   "scientists": 1,
   "movies": 1,
   "songs": 1,
-  "landmarks": 1
+  "landmarks": 1,
+  "foods": 1
  },
  "used": {
   "footballers": [
@@ -352,6 +354,34 @@
    "Forbidden City",
    "Colosseum",
    "Leaning Tower"
+  ],
+  "foods": [
+   "Skyr",
+   "Ceviche",
+   "Lomo Saltado",
+   "Nyama Choma",
+   "Adobo",
+   "Pastel de Nata",
+   "Moussaka",
+   "Gyros",
+   "Tacos",
+   "Mole",
+   "Guacamole",
+   "Sushi",
+   "Ramen",
+   "Biryani",
+   "Masala Dosa",
+   "Hamburger",
+   "Apple Pie",
+   "Pizza",
+   "Pasta",
+   "Gelato",
+   "Croissant",
+   "Coq au vin",
+   "Peking duck",
+   "Dim sum",
+   "Feijoada",
+   "Pão de queijo"
   ]
  }
 }
