@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -14,7 +14,8 @@
     "football",
     "oil",
     "billionaires",
-    "safety"
+    "safety",
+    "gold"
   ],
   "history": [
     {
@@ -238,6 +239,14 @@
       "title": "Famous Landmarks from Each Country Part 1 \ud83c\udf0d #shorts",
       "video_id": "sJukwJoFB_I",
       "facebook_id": "1885707112629456",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-23T11:09:12+00:00",
+      "kind": "rank",
+      "title": "Countries With the Most Gold Reserves \ud83e\ude99 #shorts",
+      "video_id": "ikogHFlZ8tY",
+      "facebook_id": "1675828236706590",
       "dry_run": false
     }
   ]
