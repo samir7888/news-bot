@@ -12,7 +12,8 @@
   "movies",
   "songs",
   "landmarks",
-  "foods"
+  "foods",
+  "brands"
  ],
  "parts": {
   "footballers": 3,
@@ -27,7 +28,8 @@
   "movies": 1,
   "songs": 1,
   "landmarks": 1,
-  "foods": 1
+  "foods": 1,
+  "brands": 1
  },
  "used": {
   "footballers": [
@@ -382,6 +384,39 @@
    "Dim sum",
    "Feijoada",
    "Pão de queijo"
+  ],
+  "brands": [
+   "Red Bull",
+   "Swarovski",
+   "LEGO",
+   "Carlsberg",
+   "Nokia",
+   "Corona",
+   "Havaianas",
+   "Embraer",
+   "Tata",
+   "Royal Enfield",
+   "Heineken",
+   "Philips",
+   "IKEA",
+   "Spotify",
+   "Samsung",
+   "Hyundai",
+   "LG",
+   "Rolex",
+   "Nestlé",
+   "Lindt",
+   "Lululemon",
+   "Tim Hortons",
+   "Rolls-Royce",
+   "Dyson",
+   "Burberry",
+   "Ferrari",
+   "Gucci",
+   "Nutella",
+   "Louis Vuitton",
+   "Michelin",
+   "Chanel"
   ]
  }
 }
