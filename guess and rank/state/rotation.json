@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -15,7 +15,8 @@
     "oil",
     "billionaires",
     "safety",
-    "gold"
+    "gold",
+    "olympics"
   ],
   "history": [
     {
@@ -271,6 +272,14 @@
       "title": "The Most Famous Person From Each Country (Part 1) \ud83c\udf0d #shorts",
       "video_id": "M7-dkzEhRDs",
       "facebook_id": "1533036378740745",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-24T06:25:06+00:00",
+      "kind": "rank",
+      "title": "Which Country Has the Most Olympic Medals in History? \ud83e\udd47 #shorts",
+      "video_id": "UZJtDwwy8ns",
+      "facebook_id": "1226070706756811",
       "dry_run": false
     }
   ]
