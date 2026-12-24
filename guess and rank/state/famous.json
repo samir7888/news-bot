@@ -13,7 +13,8 @@
   "songs",
   "landmarks",
   "foods",
-  "brands"
+  "brands",
+  "famous_person"
  ],
  "parts": {
   "footballers": 3,
@@ -29,7 +30,8 @@
   "songs": 1,
   "landmarks": 1,
   "foods": 1,
-  "brands": 1
+  "brands": 1,
+  "famous_person": 1
  },
  "used": {
   "footballers": [
@@ -417,6 +419,33 @@
    "Louis Vuitton",
    "Michelin",
    "Chanel"
+  ],
+  "famous_person": [
+   "Bjork",
+   "Bob Marley",
+   "Genghis Khan",
+   "Taika Waititi",
+   "Shakira",
+   "Nadia Comaneci",
+   "Mohamed Salah",
+   "Cleopatra",
+   "Nelson Mandela",
+   "Elon Musk",
+   "Zlatan Ibrahimovic",
+   "Lionel Messi",
+   "Diego Maradona",
+   "Pope Francis",
+   "Hayao Miyazaki",
+   "Shohei Ohtani",
+   "Mario",
+   "Pele",
+   "Neymar",
+   "Leonardo da Vinci",
+   "Julius Caesar",
+   "Luciano Pavarotti",
+   "Albert Einstein",
+   "Ludwig Beethoven",
+   "Angela Merkel"
   ]
  }
 }
