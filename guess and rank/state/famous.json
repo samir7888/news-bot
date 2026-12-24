@@ -14,7 +14,8 @@
   "landmarks",
   "foods",
   "brands",
-  "famous_person"
+  "famous_person",
+  "anime"
  ],
  "parts": {
   "footballers": 3,
@@ -31,7 +32,8 @@
   "landmarks": 1,
   "foods": 1,
   "brands": 1,
-  "famous_person": 1
+  "famous_person": 1,
+  "anime": 1
  },
  "used": {
   "footballers": [
@@ -446,6 +448,27 @@
    "Albert Einstein",
    "Ludwig Beethoven",
    "Angela Merkel"
+  ],
+  "anime": [
+   "The Little Mole",
+   "Pingu",
+   "Mafalda",
+   "Moomintroll",
+   "Angry Birds Red",
+   "Pocoyo",
+   "Bamse",
+   "Tintin",
+   "The Smurfs",
+   "Bloom",
+   "Pororo",
+   "Pucca",
+   "Masha",
+   "Cheburashka",
+   "Maya the Bee",
+   "Bluey",
+   "Chase",
+   "Asterix",
+   "Ladybug"
   ]
  }
 }

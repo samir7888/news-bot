@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -280,6 +280,14 @@
       "title": "Which Country Has the Most Olympic Medals in History? \ud83e\udd47 #shorts",
       "video_id": "UZJtDwwy8ns",
       "facebook_id": "1226070706756811",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-24T12:56:25+00:00",
+      "kind": "famous",
+      "title": "Famous Cartoon & Anime Characters by Country \ud83c\udf0e Part 1 #shorts",
+      "video_id": "0r-vdywGxjQ",
+      "facebook_id": "1955419582498797",
       "dry_run": false
     }
   ]
