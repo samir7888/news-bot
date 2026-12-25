@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -16,7 +16,8 @@
     "billionaires",
     "safety",
     "gold",
-    "olympics"
+    "olympics",
+    "coffee"
   ],
   "history": [
     {
@@ -296,6 +297,14 @@
       "title": "Famous Actors & Actresses From Each Country Part 2 \ud83c\udfac #shorts",
       "video_id": "VbQJ2zMX67c",
       "facebook_id": "1747954070263264",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-25T10:38:17+00:00",
+      "kind": "rank",
+      "title": "Countries That Drink The Most Coffee \u2615 #shorts",
+      "video_id": "4YHlECwS4Q8",
+      "facebook_id": "4777506282533177",
       "dry_run": false
     }
   ]
