@@ -1,12 +1,19 @@
 {
- "episode": 1,
- "last_published": "2026-12-22T16:06:16+00:00",
+ "episode": 2,
+ "last_published": "2026-12-25T16:03:41+00:00",
  "history": [
   {
    "episode": 1,
    "video_id": "UUbJbUAoXPk",
    "title": "Guess the Country Quiz #1: 50 Countries From EASY to IMPOSSIBLE \ud83c\udf0d",
    "at": "2026-12-22T16:06:16+00:00",
+   "seconds": 368
+  },
+  {
+   "episode": 2,
+   "video_id": "SRIsucMhhOo",
+   "title": "Can You Guess 50 Countries? EASY to IMPOSSIBLE Geography Quiz #2",
+   "at": "2026-12-25T16:03:41+00:00",
    "seconds": 368
   }
  ]

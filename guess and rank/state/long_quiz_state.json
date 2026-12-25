@@ -15,7 +15,22 @@
    "MEX",
    "TWN",
    "COL",
-   "FRA"
+   "FRA",
+   "KOR",
+   "VNM",
+   "JPN",
+   "DEU",
+   "MYS",
+   "ETH",
+   "AUS",
+   "IRN",
+   "TUR",
+   "SAU",
+   "THA",
+   "IDN",
+   "ITA",
+   "ZAF",
+   "USA"
   ],
   "medium": [
    "AUT",
@@ -32,7 +47,22 @@
    "CHE",
    "CIV",
    "PRK",
-   "KHM"
+   "KHM",
+   "AGO",
+   "SDN",
+   "NPL",
+   "GRC",
+   "UKR",
+   "UZB",
+   "YEM",
+   "COD",
+   "NZL",
+   "CUB",
+   "BEL",
+   "SWE",
+   "KAZ",
+   "MAR",
+   "UGA"
   ],
   "hard": [
    "TJK",
@@ -46,7 +76,19 @@
    "GEO",
    "HND",
    "PRY",
-   "SOM"
+   "SOM",
+   "AZE",
+   "LBY",
+   "BFA",
+   "TUN",
+   "CRI",
+   "TCD",
+   "KGZ",
+   "BWA",
+   "SOL",
+   "QAT",
+   "SVN",
+   "TGO"
   ],
   "impossible": [
    "MKD",
@@ -56,7 +98,15 @@
    "TTO",
    "SWZ",
    "MNE",
-   "VUT"
+   "VUT",
+   "BTN",
+   "DJI",
+   "GNQ",
+   "MDA",
+   "LBR",
+   "GMB",
+   "XKX",
+   "ERI"
   ]
  }
 }
