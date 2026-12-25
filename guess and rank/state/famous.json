@@ -1,6 +1,5 @@
 {
  "order": [
-  "actors",
   "singers",
   "richest",
   "leaders",
@@ -15,11 +14,12 @@
   "foods",
   "brands",
   "famous_person",
-  "anime"
+  "anime",
+  "actors"
  ],
  "parts": {
   "footballers": 3,
-  "actors": 1,
+  "actors": 2,
   "singers": 1,
   "richest": 1,
   "leaders": 1,
@@ -124,7 +124,34 @@
    "Margot Robbie",
    "Chris Hemsworth",
    "Sean Connery",
-   "Ewan McGregor"
+   "Ewan McGregor",
+   "Antony Starr",
+   "Karl Urban",
+   "Omar Sharif",
+   "Henry Golding",
+   "Gal Gadot",
+   "Natalie Portman",
+   "Sharlto Copley",
+   "Sebastian Stan",
+   "Rodrigo Santoro",
+   "Alice Braga",
+   "Mads Mikkelsen",
+   "Nikolaj Coster-Waldau",
+   "Cillian Murphy",
+   "Liam Neeson",
+   "Saoirse Ronan",
+   "Ken Watanabe",
+   "Hiroyuki Sanada",
+   "Shah Rukh Khan",
+   "Priyanka Chopra",
+   "Amitabh Bachchan",
+   "Sophia Loren",
+   "Monica Bellucci",
+   "Diane Kruger",
+   "Daniel Brühl",
+   "Ryan Gosling",
+   "Jim Carrey",
+   "Rachel McAdams"
   ],
   "singers": [
    "Björk",
