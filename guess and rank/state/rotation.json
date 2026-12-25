@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -305,6 +305,14 @@
       "title": "Countries That Drink The Most Coffee \u2615 #shorts",
       "video_id": "4YHlECwS4Q8",
       "facebook_id": "4777506282533177",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-25T10:57:46+00:00",
+      "kind": "famous",
+      "title": "Famous Singers from Each Country \ud83c\udfa4 Part 2 #shorts",
+      "video_id": "xYqbBc5GgY8",
+      "facebook_id": "1939098230842015",
       "dry_run": false
     }
   ]

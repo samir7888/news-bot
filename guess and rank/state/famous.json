@@ -1,6 +1,5 @@
 {
  "order": [
-  "singers",
   "richest",
   "leaders",
   "athletes",
@@ -15,12 +14,13 @@
   "brands",
   "famous_person",
   "anime",
-  "actors"
+  "actors",
+  "singers"
  ],
  "parts": {
   "footballers": 3,
   "actors": 2,
-  "singers": 1,
+  "singers": 2,
   "richest": 1,
   "leaders": 1,
   "athletes": 1,
@@ -178,7 +178,26 @@
    "Sia",
    "Shakira",
    "J Balvin",
-   "Rihanna"
+   "Rihanna",
+   "Youssou N'Dour",
+   "Laufey",
+   "Lorde",
+   "Stromae",
+   "Hozier",
+   "Enya",
+   "Rema",
+   "Hikaru Utada",
+   "Enrique Iglesias",
+   "Nena",
+   "Bad Bunny",
+   "Daddy Yankee",
+   "Shaggy",
+   "Grace Jones",
+   "Andrea Bocelli",
+   "Laura Pausini",
+   "Luis Miguel",
+   "Vicente Fernández",
+   "Jennie"
   ],
   "richest": [
    "Aliko Dangote",
