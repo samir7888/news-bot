@@ -1,6 +1,5 @@
 {
  "order": [
-  "leaders",
   "athletes",
   "cricketers",
   "youtubers",
@@ -15,14 +14,15 @@
   "anime",
   "actors",
   "singers",
-  "richest"
+  "richest",
+  "leaders"
  ],
  "parts": {
   "footballers": 3,
   "actors": 2,
   "singers": 2,
   "richest": 2,
-  "leaders": 1,
+  "leaders": 2,
   "athletes": 1,
   "cricketers": 1,
   "youtubers": 1,
@@ -253,7 +253,29 @@
    "Joseph Stalin",
    "Vladimir Putin",
    "Napoleon Bonaparte",
-   "Charles de Gaulle"
+   "Charles de Gaulle",
+   "Ellen Johnson Sirleaf",
+   "Óscar Arias",
+   "Mahathir Mohamad",
+   "Volodymyr Zelenskyy",
+   "Paul Kagame",
+   "Salvador Allende",
+   "Augusto Pinochet",
+   "Lech Wałęsa",
+   "Pierre Trudeau",
+   "Justin Trudeau",
+   "Park Chung-hee",
+   "Kim Dae-jung",
+   "Juan Perón",
+   "Eva Perón",
+   "David Ben-Gurion",
+   "Golda Meir",
+   "Emperor Hirohito",
+   "Shinzo Abe",
+   "Konrad Adenauer",
+   "Helmut Kohl",
+   "Peter the Great",
+   "Catherine the Great"
   ],
   "athletes": [
    "Erling Haaland",
