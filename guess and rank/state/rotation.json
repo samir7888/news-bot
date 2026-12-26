@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -17,7 +17,8 @@
     "safety",
     "gold",
     "olympics",
-    "coffee"
+    "coffee",
+    "height"
   ],
   "history": [
     {
@@ -313,6 +314,14 @@
       "title": "Famous Singers from Each Country \ud83c\udfa4 Part 2 #shorts",
       "video_id": "xYqbBc5GgY8",
       "facebook_id": "1939098230842015",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-26T08:42:01+00:00",
+      "kind": "rank",
+      "title": "Which Country Has the Tallest People in the World? \ud83d\udccf #shorts",
+      "video_id": "lN-3g7bthes",
+      "facebook_id": "1162601483050428",
       "dry_run": false
     }
   ]
