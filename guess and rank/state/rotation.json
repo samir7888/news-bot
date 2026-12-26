@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -322,6 +322,14 @@
       "title": "Which Country Has the Tallest People in the World? \ud83d\udccf #shorts",
       "video_id": "lN-3g7bthes",
       "facebook_id": "1162601483050428",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-26T12:18:23+00:00",
+      "kind": "famous",
+      "title": "Richest Person From Each Country \ud83d\udcb0 (Part 2) #shorts",
+      "video_id": "4rpk9HBc_lk",
+      "facebook_id": "2693017571135981",
       "dry_run": false
     }
   ]

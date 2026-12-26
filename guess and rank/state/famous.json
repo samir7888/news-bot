@@ -1,6 +1,5 @@
 {
  "order": [
-  "richest",
   "leaders",
   "athletes",
   "cricketers",
@@ -15,13 +14,14 @@
   "famous_person",
   "anime",
   "actors",
-  "singers"
+  "singers",
+  "richest"
  ],
  "parts": {
   "footballers": 3,
   "actors": 2,
   "singers": 2,
-  "richest": 1,
+  "richest": 2,
   "leaders": 1,
   "athletes": 1,
   "cricketers": 1,
@@ -216,7 +216,21 @@
    "Bernard Arnault",
    "Elon Musk",
    "Jeff Bezos",
-   "Bill Gates"
+   "Bill Gates",
+   "Bidzina Ivanishvili",
+   "Dhanin Chearavanont",
+   "Stefan Persson",
+   "Andrew Forrest",
+   "Piero Ferrari",
+   "Changpeng Zhao",
+   "Mukesh Ambani",
+   "Shiv Nadar",
+   "Susanne Klatten",
+   "Klaus-Michael Kuhne",
+   "Richard Branson",
+   "Mark Zuckerberg",
+   "Larry Ellison",
+   "Warren Buffett"
   ],
   "leaders": [
    "Lee Kuan Yew",
