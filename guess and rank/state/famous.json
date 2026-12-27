@@ -1,6 +1,5 @@
 {
  "order": [
-  "athletes",
   "cricketers",
   "youtubers",
   "scientists",
@@ -15,7 +14,8 @@
   "actors",
   "singers",
   "richest",
-  "leaders"
+  "leaders",
+  "athletes"
  ],
  "parts": {
   "footballers": 3,
@@ -23,7 +23,7 @@
   "singers": 2,
   "richest": 2,
   "leaders": 2,
-  "athletes": 1,
+  "athletes": 2,
   "cricketers": 1,
   "youtubers": 1,
   "scientists": 1,
@@ -298,7 +298,32 @@
    "Kylian Mbappe",
    "Zinedine Zidane",
    "Lewis Hamilton",
-   "David Beckham"
+   "David Beckham",
+   "Gylfi Sigurdsson",
+   "Shelly-Ann Fraser-Pryce",
+   "Elaine Thompson-Herah",
+   "Dan Carter",
+   "Hidilyn Diaz",
+   "Faith Kipyegon",
+   "Ana Ivanovic",
+   "Yuzuru Hanyu",
+   "Ichiro Suzuki",
+   "AB de Villiers",
+   "Babar Azam",
+   "Carlos Alcaraz",
+   "Andres Iniesta",
+   "Pau Gasol",
+   "Toni Kroos",
+   "Boris Becker",
+   "Sebastian Vettel",
+   "Harry Kane",
+   "Jude Bellingham",
+   "Thierry Henry",
+   "Victor Wembanyama",
+   "Karim Benzema",
+   "Lionel Messi",
+   "Diego Maradona",
+   "Manu Ginobili"
   ],
   "cricketers": [
    "Gerhard Erasmus",

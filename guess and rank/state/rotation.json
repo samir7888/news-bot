@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -347,6 +347,14 @@
       "title": "Top 28 Countries with the Best Education Systems \ud83c\udf93 #shorts",
       "video_id": "kiOCMhbf-L0",
       "facebook_id": "1670488224140361",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-27T06:06:58+00:00",
+      "kind": "famous",
+      "title": "Famous Athletes From Each Country (Part 2) \ud83c\udfc6 #shorts",
+      "video_id": "hR4yFJ5-UDI",
+      "facebook_id": "1163945879840548",
       "dry_run": false
     }
   ]
