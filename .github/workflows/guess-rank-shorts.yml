@@ -2,10 +2,11 @@ name: guess-rank-shorts
 # Round robin: "Guess the country" -> "Countries ranked by <topic>" -> "Famous <things> from each country".
 # Posts every video to YouTube Shorts AND a Facebook Page Reel.
 # YouTube quota: 1 upload = 1,600 + 50 (thumbnail) units of the default 10,000/day,
-# so up to 6 uploads/day are possible (2/day now).
+# so up to 6 uploads/day fit (6/day now). The long quiz (1 upload every 3 days) shares this quota: on its
+# publish day the 6th Short may be refused by YouTube (the Facebook Reel still posts).
 on:
   schedule:
-   - cron: '17 */3 * * *' # Runs every 3 hours at :02 past the hour in NPT
+   - cron: '17 */4 * * *' # 6 runs a day: every 4 hours at :17 UTC (06:02, 10:02, 14:02, 18:02, 22:02, 02:02 Nepal time)
 
   workflow_dispatch:
     inputs:
