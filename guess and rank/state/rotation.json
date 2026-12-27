@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -18,7 +18,8 @@
     "gold",
     "olympics",
     "coffee",
-    "height"
+    "height",
+    "education"
   ],
   "history": [
     {
@@ -338,6 +339,14 @@
       "title": "Most Famous Leaders From Each Country (Part 2) \ud83d\udc51 #shorts",
       "video_id": "giADPju4VRw",
       "facebook_id": "1203409612145756",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-27T02:17:31+00:00",
+      "kind": "rank",
+      "title": "Top 28 Countries with the Best Education Systems \ud83c\udf93 #shorts",
+      "video_id": "kiOCMhbf-L0",
+      "facebook_id": "1670488224140361",
       "dry_run": false
     }
   ]
