@@ -1,15 +1,6 @@
 {
  "used": {
   "easy": [
-   "CAN",
-   "RUS",
-   "EGY",
-   "PAK",
-   "IND",
-   "POL",
-   "IRQ",
-   "ESP",
-   "BGD",
    "CHN",
    "PHL",
    "MEX",
@@ -30,7 +21,22 @@
    "IDN",
    "ITA",
    "ZAF",
-   "USA"
+   "USA",
+   "ARG",
+   "BRA",
+   "NGA",
+   "GBR",
+   "NLD",
+   "VEN",
+   "CAN",
+   "RUS",
+   "EGY",
+   "PAK",
+   "IND",
+   "POL",
+   "IRQ",
+   "ESP",
+   "BGD"
   ],
   "medium": [
    "AUT",
@@ -62,7 +68,22 @@
    "SWE",
    "KAZ",
    "MAR",
-   "UGA"
+   "UGA",
+   "ECU",
+   "FIN",
+   "AFG",
+   "GHA",
+   "DOM",
+   "ISR",
+   "CZE",
+   "PER",
+   "GTM",
+   "PRT",
+   "TZA",
+   "MMR",
+   "LKA",
+   "NOR",
+   "BLR"
   ],
   "hard": [
    "TJK",
@@ -88,7 +109,19 @@
    "SOL",
    "QAT",
    "SVN",
-   "TGO"
+   "TGO",
+   "BDI",
+   "MNG",
+   "MWI",
+   "TKM",
+   "LVA",
+   "GIN",
+   "OMN",
+   "SRB",
+   "COG",
+   "RWA",
+   "JAM",
+   "JOR"
   ],
   "impossible": [
    "MKD",
@@ -106,7 +139,15 @@
    "LBR",
    "GMB",
    "XKX",
-   "ERI"
+   "ERI",
+   "GUY",
+   "BLZ",
+   "GAB",
+   "FJI",
+   "BRN",
+   "LUX",
+   "LSO",
+   "CYN"
   ]
  }
 }
