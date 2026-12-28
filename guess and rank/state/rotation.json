@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -20,7 +20,8 @@
     "coffee",
     "height",
     "education",
-    "navy"
+    "navy",
+    "airforce"
   ],
   "history": [
     {
@@ -380,6 +381,14 @@
       "title": "Famous YouTubers From Each Country! \ud83c\udf0d Part 2 #shorts",
       "video_id": "UBvWhKonsQs",
       "facebook_id": "2111027816244752",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-28T18:17:02+00:00",
+      "kind": "rank",
+      "title": "Top 28 Largest Air Forces in the World \u2708\ufe0f #shorts",
+      "video_id": "GEez12xmKfY",
+      "facebook_id": "1215336564500491",
       "dry_run": false
     }
   ]
