@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -19,7 +19,8 @@
     "olympics",
     "coffee",
     "height",
-    "education"
+    "education",
+    "navy"
   ],
   "history": [
     {
@@ -363,6 +364,14 @@
       "title": "Famous Cricketers From Every Country (Part 2) \ud83c\udfcf #shorts",
       "video_id": "VgDGLHrLxCc",
       "facebook_id": "4671517433124167",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-28T07:55:44+00:00",
+      "kind": "rank",
+      "title": "Top 28 Largest Navies in the World \u2693 Ranked by Total Ships #shorts",
+      "video_id": "MuK3pEGoREM",
+      "facebook_id": "1867793040815153",
       "dry_run": false
     }
   ]
