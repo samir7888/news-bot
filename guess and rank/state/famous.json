@@ -1,6 +1,5 @@
 {
  "order": [
-  "cricketers",
   "youtubers",
   "scientists",
   "footballers",
@@ -15,7 +14,8 @@
   "singers",
   "richest",
   "leaders",
-  "athletes"
+  "athletes",
+  "cricketers"
  ],
  "parts": {
   "footballers": 3,
@@ -24,7 +24,7 @@
   "richest": 2,
   "leaders": 2,
   "athletes": 2,
-  "cricketers": 1,
+  "cricketers": 2,
   "youtubers": 1,
   "scientists": 1,
   "movies": 1,
@@ -351,7 +351,34 @@
    "Jacques Kallis",
    "Babar Azam",
    "Wasim Akram",
-   "Imran Khan"
+   "Imran Khan",
+   "Assad Vala",
+   "Saad Bin Zafar",
+   "Ali Khan",
+   "Riazat Ali Shah",
+   "George Munsey",
+   "Calum MacLeod",
+   "Bas de Leede",
+   "Kevin O'Brien",
+   "Josh Little",
+   "Heath Streak",
+   "Brendan Taylor",
+   "Mushfiqur Rahim",
+   "Mustafizur Rahman",
+   "Rahmanullah Gurbaz",
+   "Mujeeb Ur Rahman",
+   "Sanath Jayasuriya",
+   "Mahela Jayawardene",
+   "Lasith Malinga",
+   "Richard Hadlee",
+   "Ross Taylor",
+   "Trent Boult",
+   "Allan Donald",
+   "Kagiso Rabada",
+   "Quinton de Kock",
+   "Sachin Tendulkar",
+   "Virat Kohli",
+   "MS Dhoni"
   ],
   "youtubers": [
    "Alan Walker",
