@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -389,6 +389,14 @@
       "title": "Top 28 Largest Air Forces in the World \u2708\ufe0f #shorts",
       "video_id": "GEez12xmKfY",
       "facebook_id": "1215336564500491",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-28T19:36:59+00:00",
+      "kind": "famous",
+      "title": "Famous Scientists & Inventors From Each Country \ud83e\udde0 Part 2 #shorts",
+      "video_id": "iU0lXihhm2A",
+      "facebook_id": "1176873805084685",
       "dry_run": false
     }
   ]

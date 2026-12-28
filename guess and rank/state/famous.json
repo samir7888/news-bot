@@ -1,6 +1,5 @@
 {
  "order": [
-  "scientists",
   "footballers",
   "movies",
   "songs",
@@ -15,7 +14,8 @@
   "leaders",
   "athletes",
   "cricketers",
-  "youtubers"
+  "youtubers",
+  "scientists"
  ],
  "parts": {
   "footballers": 3,
@@ -26,7 +26,7 @@
   "athletes": 2,
   "cricketers": 2,
   "youtubers": 2,
-  "scientists": 1,
+  "scientists": 2,
   "movies": 1,
   "songs": 1,
   "landmarks": 1,
@@ -447,7 +447,27 @@
    "Guglielmo Marconi",
    "Louis Pasteur",
    "René Descartes",
-   "Blaise Pascal"
+   "Blaise Pascal",
+   "Milutin Milanković",
+   "John von Neumann",
+   "Edward Teller",
+   "Leonhard Euler",
+   "Niels Bohr",
+   "Ludwig Boltzmann",
+   "Otto Wichterle",
+   "Archimedes",
+   "Avicenna",
+   "Ahmed Zewail",
+   "Hideyo Noguchi",
+   "Jagadish C. Bose",
+   "Satyendra Nath Bose",
+   "Shen Kuo",
+   "Albert Einstein",
+   "Johannes Kepler",
+   "Max Planck",
+   "Isaac Newton",
+   "Charles Darwin",
+   "Michael Faraday"
   ],
   "movies": [
    "Lamb",
