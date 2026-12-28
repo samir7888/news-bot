@@ -1,6 +1,5 @@
 {
  "order": [
-  "youtubers",
   "scientists",
   "footballers",
   "movies",
@@ -15,7 +14,8 @@
   "richest",
   "leaders",
   "athletes",
-  "cricketers"
+  "cricketers",
+  "youtubers"
  ],
  "parts": {
   "footballers": 3,
@@ -25,7 +25,7 @@
   "leaders": 2,
   "athletes": 2,
   "cricketers": 2,
-  "youtubers": 1,
+  "youtubers": 2,
   "scientists": 1,
   "movies": 1,
   "songs": 1,
@@ -400,7 +400,23 @@
    "Felipe Neto",
    "Pokimane",
    "Linus Sebastian",
-   "PewDiePie"
+   "PewDiePie",
+   "Mark Angel",
+   "Caspar Lee",
+   "EeOneGuy",
+   "Ami Rodriguez",
+   "Bizarrap",
+   "SA Wardega",
+   "Sungha Jung",
+   "Niana Guerrero",
+   "Atta Halilintar",
+   "Yuya",
+   "Yuka Kinoshita",
+   "Kurzgesagt",
+   "LazarBeam",
+   "HowToBasic",
+   "CarryMinati",
+   "Technical Guruji"
   ],
   "scientists": [
    "Ernest Rutherford",
