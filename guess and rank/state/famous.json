@@ -1,6 +1,5 @@
 {
  "order": [
-  "footballers",
   "movies",
   "songs",
   "landmarks",
@@ -15,10 +14,11 @@
   "athletes",
   "cricketers",
   "youtubers",
-  "scientists"
+  "scientists",
+  "footballers"
  ],
  "parts": {
-  "footballers": 3,
+  "footballers": 4,
   "actors": 2,
   "singers": 2,
   "richest": 2,
@@ -97,7 +97,28 @@
    "Sergio Ramos",
    "Paolo Maldini",
    "B. Schweinsteiger",
-   "Mesut Özil"
+   "Mesut Özil",
+   "Tim Cahill",
+   "David Alaba",
+   "Granit Xhaka",
+   "Xherdan Shaqiri",
+   "Michael Essien",
+   "Asamoah Gyan",
+   "Christian Pulisic",
+   "Landon Donovan",
+   "Pavel Nedved",
+   "Nemanja Vidic",
+   "Andy Robertson",
+   "Arda Guler",
+   "Hakan Calhanoglu",
+   "Marco van Basten",
+   "Andrea Pirlo",
+   "Raul",
+   "Luis Figo",
+   "Bernardo Silva",
+   "Pele",
+   "Ronaldinho",
+   "Neymar"
   ],
   "actors": [
    "Lupita Nyong'o",

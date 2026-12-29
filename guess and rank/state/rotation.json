@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -406,6 +406,14 @@
       "title": "Which Country Rules the Sky? \ud83c\udf0d\ud83d\ude80 Space Power Rankings 2025 #shorts",
       "video_id": "RJnxdJZCoME",
       "facebook_id": "1212141658440305",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-29T12:39:35+00:00",
+      "kind": "famous",
+      "title": "Famous Footballers From Each Country \u26bd (Part 4) #shorts",
+      "video_id": "WIBqYXc7EFQ",
+      "facebook_id": "1677244657215971",
       "dry_run": false
     }
   ]
