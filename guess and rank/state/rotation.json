@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -21,7 +21,8 @@
     "height",
     "education",
     "navy",
-    "airforce"
+    "airforce",
+    "space"
   ],
   "history": [
     {
@@ -397,6 +398,14 @@
       "title": "Famous Scientists & Inventors From Each Country \ud83e\udde0 Part 2 #shorts",
       "video_id": "iU0lXihhm2A",
       "facebook_id": "1176873805084685",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-29T06:56:48+00:00",
+      "kind": "rank",
+      "title": "Which Country Rules the Sky? \ud83c\udf0d\ud83d\ude80 Space Power Rankings 2025 #shorts",
+      "video_id": "RJnxdJZCoME",
+      "facebook_id": "1212141658440305",
       "dry_run": false
     }
   ]
