@@ -1,6 +1,5 @@
 {
  "order": [
-  "movies",
   "songs",
   "landmarks",
   "foods",
@@ -15,7 +14,8 @@
   "cricketers",
   "youtubers",
   "scientists",
-  "footballers"
+  "footballers",
+  "movies"
  ],
  "parts": {
   "footballers": 4,
@@ -27,7 +27,7 @@
   "cricketers": 2,
   "youtubers": 2,
   "scientists": 2,
-  "movies": 1,
+  "movies": 2,
   "songs": 1,
   "landmarks": 1,
   "foods": 1,
@@ -513,7 +513,23 @@
    "Lawrence of Arabia",
    "Trainspotting",
    "Star Wars",
-   "Citizen Kane"
+   "Citizen Kane",
+   "Rams",
+   "District 9",
+   "The Raid",
+   "Embrace of the Serpent",
+   "Dogtooth",
+   "Ida",
+   "The Platform",
+   "Volver",
+   "Pan's Labyrinth",
+   "The Handmaiden",
+   "Lagaan",
+   "Godzilla",
+   "Your Name",
+   "La Haine",
+   "Harry Potter 1",
+   "Goldfinger"
   ],
   "songs": [
    "Hoppipolla",
