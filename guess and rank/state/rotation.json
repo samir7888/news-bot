@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -23,7 +23,8 @@
     "navy",
     "airforce",
     "space",
-    "healthcare"
+    "healthcare",
+    "life_exp"
   ],
   "history": [
     {
@@ -431,6 +432,14 @@
       "title": "Famous Movies From Every Country \ud83c\udfac Part 2 #shorts",
       "video_id": "VwKZlVGRIMY",
       "facebook_id": "1492733772326646",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-30T10:41:07+00:00",
+      "kind": "rank",
+      "title": "Where Do People Live the Longest on Earth? \ud83c\udf0d #shorts",
+      "video_id": "Zd9KpHxNxTU",
+      "facebook_id": "1733691568461070",
       "dry_run": false
     }
   ]
