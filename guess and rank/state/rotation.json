@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -449,6 +449,14 @@
       "title": "Countries Ranked by Nuclear Power Plants \u26a1 #shorts",
       "video_id": "DYOysmJx_qE",
       "facebook_id": "2247056522850370",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-30T22:19:34+00:00",
+      "kind": "famous",
+      "title": "Famous Songs & Music Videos From Each Country \ud83c\udfb5 (Part 2) #shorts",
+      "video_id": "ylGFV4tmEWE",
+      "facebook_id": "1213786024336669",
       "dry_run": false
     }
   ]

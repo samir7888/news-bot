@@ -1,6 +1,5 @@
 {
  "order": [
-  "songs",
   "landmarks",
   "foods",
   "brands",
@@ -15,7 +14,8 @@
   "youtubers",
   "scientists",
   "footballers",
-  "movies"
+  "movies",
+  "songs"
  ],
  "parts": {
   "footballers": 4,
@@ -28,7 +28,7 @@
   "youtubers": 2,
   "scientists": 2,
   "movies": 2,
-  "songs": 1,
+  "songs": 2,
   "landmarks": 1,
   "foods": 1,
   "brands": 1,
@@ -546,7 +546,29 @@
    "Macarena",
    "Around the World",
    "Baby",
-   "Blinding Lights"
+   "Blinding Lights",
+   "Sandstorm - Darude",
+   "Stefania - Kalush",
+   "Dragostea Din Tei",
+   "Alors on danse",
+   "Take On Me - a-ha",
+   "The Fox - Ylvis",
+   "Naatu Naatu",
+   "Plastic Love",
+   "PonPonPon - Kyary",
+   "Ai Se Eu Te Pego",
+   "Girl from Ipanema",
+   "99 Luftballons - Nena",
+   "Du hast - Rammstein",
+   "Bella Ciao",
+   "Volare - D. Modugno",
+   "One Love - Bob Marley",
+   "Temperature - S. Paul",
+   "Dynamite - BTS",
+   "Ddu-Du Ddu-Du",
+   "Hotline Bling - Drake",
+   "My Heart Will Go On",
+   "Get Lucky - Daft Punk"
   ],
   "landmarks": [
    "Blue Lagoon",
