@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -22,7 +22,8 @@
     "education",
     "navy",
     "airforce",
-    "space"
+    "space",
+    "healthcare"
   ],
   "history": [
     {
@@ -414,6 +415,14 @@
       "title": "Famous Footballers From Each Country \u26bd (Part 4) #shorts",
       "video_id": "WIBqYXc7EFQ",
       "facebook_id": "1677244657215971",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-30T03:07:21+00:00",
+      "kind": "rank",
+      "title": "Countries Ranked By Healthcare Quality \ud83c\udfe5 #shorts",
+      "video_id": "YAs4rxsLixY",
+      "facebook_id": "1203829368653629",
       "dry_run": false
     }
   ]
