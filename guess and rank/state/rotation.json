@@ -1,5 +1,5 @@
 {
-  "last_kind": "famous",
+  "last_kind": "rank",
   "used_rank_topics": [
     "military",
     "food",
@@ -25,7 +25,8 @@
     "space",
     "healthcare",
     "life_exp",
-    "nuclear"
+    "nuclear",
+    "languages"
   ],
   "history": [
     {
@@ -457,6 +458,14 @@
       "title": "Famous Songs & Music Videos From Each Country \ud83c\udfb5 (Part 2) #shorts",
       "video_id": "ylGFV4tmEWE",
       "facebook_id": "1213786024336669",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-31T03:23:11+00:00",
+      "kind": "rank",
+      "title": "Countries Ranked By Most Languages Spoken \ud83d\udde3\ufe0f #shorts",
+      "video_id": "drR53fyG3Hs",
+      "facebook_id": "2559399974584535",
       "dry_run": false
     }
   ]
