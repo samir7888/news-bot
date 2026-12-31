@@ -1,6 +1,5 @@
 {
  "order": [
-  "landmarks",
   "foods",
   "brands",
   "famous_person",
@@ -15,7 +14,8 @@
   "scientists",
   "footballers",
   "movies",
-  "songs"
+  "songs",
+  "landmarks"
  ],
  "parts": {
   "footballers": 4,
@@ -29,7 +29,7 @@
   "scientists": 2,
   "movies": 2,
   "songs": 2,
-  "landmarks": 1,
+  "landmarks": 2,
   "foods": 1,
   "brands": 1,
   "famous_person": 1,
@@ -588,7 +588,30 @@
    "Great Wall",
    "Forbidden City",
    "Colosseum",
-   "Leaning Tower"
+   "Leaning Tower",
+   "Hallgrímskirkja",
+   "Mount Everest",
+   "Victoria Falls",
+   "Salar de Uyuni",
+   "Burj Khalifa",
+   "Hagia Sophia",
+   "Cappadocia",
+   "Mount Fuji",
+   "Fushimi Inari Shrine",
+   "Terracotta Army",
+   "Zhangjiajie Park",
+   "CN Tower",
+   "Niagara Falls",
+   "Sagrada Família",
+   "Alhambra",
+   "Neuschwanstein Castle",
+   "Brandenburg Gate",
+   "Iguazu Falls",
+   "Sugarloaf Mountain",
+   "Golden Temple",
+   "Hawa Mahal",
+   "Tower Bridge",
+   "London Eye"
   ],
   "foods": [
    "Skyr",

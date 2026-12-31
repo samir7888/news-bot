@@ -1,5 +1,5 @@
 {
-  "last_kind": "rank",
+  "last_kind": "famous",
   "used_rank_topics": [
     "military",
     "food",
@@ -466,6 +466,14 @@
       "title": "Countries Ranked By Most Languages Spoken \ud83d\udde3\ufe0f #shorts",
       "video_id": "drR53fyG3Hs",
       "facebook_id": "2559399974584535",
+      "dry_run": false
+    },
+    {
+      "at": "2026-12-31T06:25:00+00:00",
+      "kind": "famous",
+      "title": "Famous Landmarks Around the World (Part 2) \ud83c\udf0d #shorts",
+      "video_id": "fEVfESahcFg",
+      "facebook_id": "1205846928550373",
       "dry_run": false
     }
   ]
