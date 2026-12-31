@@ -1,6 +1,6 @@
 {
- "episode": 3,
- "last_published": "2026-12-28T19:07:40+00:00",
+ "episode": 4,
+ "last_published": "2026-12-31T16:56:28+00:00",
  "history": [
   {
    "episode": 1,
@@ -21,6 +21,13 @@
    "video_id": "fkAD81THknI",
    "title": "50 Countries, 3 Seconds Each! Guess the Country Challenge #3 \ud83c\udf0d",
    "at": "2026-12-28T19:07:40+00:00",
+   "seconds": 368
+  },
+  {
+   "episode": 4,
+   "video_id": "zZmcveu2gk0",
+   "title": "Geography Quiz #4: Guess All 50 Countries (Easy to Impossible)",
+   "at": "2026-12-31T16:56:28+00:00",
    "seconds": 368
   }
  ]
